@@ -72,11 +72,10 @@ ImplSDLGPU3_UpdateTexture :: (tex: *ImTextureData) -> void #foreign imgui_sdl3_g
 // This is temporarily stored in GetPlatformIO().Renderer_RenderState during the ImGui_ImplSDLGPU3_RenderDrawData() call.
 // (Please open an issue if you feel you need access to more data)
 ImplSDLGPU3_RenderState :: struct {
-    Device:         *SDL_GPUDevice;
-    SamplerLinear:  *SDL_GPUSampler; // Bilinear filtering sampler
-    SamplerNearest: *SDL_GPUSampler; // Nearest/point filtering sampler
-    SamplerCurrent: *SDL_GPUSampler; // Current sampler (may be changed by callback)
+    Device: *SDL_GPUDevice;
 }
+
+ImplSDLGPU3_GetRenderState :: () -> *ImplSDLGPU3_RenderState #foreign imgui_sdl3_gpu3 "?ImGui_ImplSDLGPU3_GetRenderState@@YAPEAUImGui_ImplSDLGPU3_RenderState@@XZ";
 
 #scope_file
 

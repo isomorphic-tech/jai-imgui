@@ -2,7 +2,8 @@
 // jai compiler beta 0.2.012, built 11 May 2025.
 
 // We don’t ship the Dear ImGui source with the compiler. Download a Dear ImGui release and update this path if you want to re-generate the bindings.
-IMGUI_PATH :: "src/imgui"; // v1.92.7-docking
+IMGUI_PATH :: "src/imgui"; // v1.93.1-docking
+TEST_ENGINE_PATH :: "src/imgui_test_engine"; // ocornut/imgui_test_engine d701d63
 SDL3_INCLUDE_PATH :: "src/include"; // Used for SDL v3.2.14
 FREETYPE_INCLUDE_PATH :: "src/include/freetype-2.15.0";
 
@@ -13,6 +14,7 @@ DECLARATIONS_TO_OMIT :: string.[
     "ImColor",
     "ImVector",
     "ImDrawCallback",
+    "ImSmallStack_", // Its default type argument doesn't generate
 
     // Jai has its own, better "String_Builder"
     "ImGuiTextBuffer",
@@ -43,6 +45,8 @@ generate_imgui_bindings :: (args: [] string) -> bool {
     compile_debug := array_find(args, "-debug");
     compile_and_gen_backend_sdl3_gpu3 := array_find(args, "-backend_sdl3_gpu3");
     compile_and_gen_freetype := array_find(args, "-freetype");
+    gen_internal := array_find(args, "-internal");
+    struct_checks := array_find(args, "-checks"); // Asserts every struct matches clang's layout, to check after regenerating
 
     if compile {
 
@@ -132,10 +136,19 @@ generate_imgui_bindings :: (args: [] string) -> bool {
         return success;
     }
 
+    if array_find(args, "-test_engine") {
+        success := compile_and_generate_bindings_test_engine(no_demo, compile_debug, struct_checks);
+        return success;
+    }
+
     defer {
         deinit(*enums_for_typedefs);
         array_reset(*begin_end_string_args);
     }
+
+    // -internal writes imgui.h and imgui_internal.h to one file that module.jai loads instead of the core one,
+    // since internal fills in structs imgui.h only forward declares
+    generating_internal = gen_internal;
 
     output_filename: string;
     opts: Generate_Bindings_Options;
@@ -146,12 +159,20 @@ generate_imgui_bindings :: (args: [] string) -> bool {
 
             array_add(*libraries, .{filename="ImGui.static"});
             array_add(*library_search_paths, "windows");
-            output_filename = "windows/windows.jai";
+            output_filename = ifx gen_internal then "internal/windows.jai" else "windows/windows.jai";
             generate_library_declarations = false;
 
-            footer = #string EOF
-imgui :: #library,no_dll "ImGui.static";
-EOF
+            // The internal file is in internal/, so its library is one folder up. With the test engine it's the library
+            // that has both.
+            library_line := "imgui :: #library,no_dll \"ImGui.static\";\n";
+            if gen_internal library_line = #string END
+#if TEST_ENGINE {
+    imgui :: #library,no_dll "../windows/ImGui_test_engine.static";
+} else {
+    imgui :: #library,no_dll "../windows/ImGui.static";
+}
+END;
+            footer = tprint("%\n%", FOOTER_CONSTANTS, library_line);
 
         } else {
 
@@ -163,20 +184,27 @@ EOF
                 assert(false);
             }
 
-            footer = FOOTER_UNIX;
-            output_filename = "unix.jai";
+            footer = tprint("%\n%", FOOTER_CONSTANTS, ifx gen_internal then FOOTER_UNIX_INTERNAL else FOOTER_UNIX);
+            output_filename = ifx gen_internal then "internal/unix.jai" else "unix.jai";
             array_add(*libraries, .{filename="ImGui"});
             generate_library_declarations = false;
         }
 
+        if gen_internal {
+            make_directory_if_it_does_not_exist("internal");
+
+            header = HEADER_FILE_TYPE;
+        }
+
         array_add(*include_paths, IMGUI_PATH);
         array_add(*source_files,  tprint("%/imgui.h", IMGUI_PATH));
+        if gen_internal array_add(*source_files, tprint("%/imgui_internal.h", IMGUI_PATH));
         array_add(*extra_clang_arguments, "-x", "c++", "-DWIN32_LEAN_AND_MEAN", "-DIMGUI_USE_WCHAR32");
         array_add(*flatten_namespaces, "ImGui");
         array_add(*strip_prefixes, "ImGui");
         auto_detect_enum_prefixes = false;
         log_stripped_declarations = false;
-        generate_compile_time_struct_checks = false;
+        generate_compile_time_struct_checks = struct_checks;
         strip_flags |= .INLINED_FUNCTIONS; // "inline" functions are not present in the static library.
 
         visitor = imgui_visitor;
@@ -184,6 +212,13 @@ EOF
     }
 
     success := generate_bindings(opts, output_filename);
+
+    // Inline functions aren't in the library, so the ones worth having are ported by hand
+    if inline_functions.count {
+        log("% inline functions have no library symbol and are left out", inline_functions.count);
+        for inline_functions log("    %", it);
+    }
+
     return success;
 }
 
@@ -505,9 +540,247 @@ END
     return success;
 }
 
+// ImGui and the test engine in one library, ImGui_test_engine, with ImGui's test engine hooks on. ImGui's own library
+// stays as it is. The bindings are only the test engine's, as module.jai loads the internal ones with it.
+compile_and_generate_bindings_test_engine :: (no_demo: bool, compile_debug: bool, struct_checks: bool) -> bool {
+
+    src_files: [..]string;
+    for string.["imgui.cpp", "imgui_widgets.cpp", "imgui_draw.cpp", "imgui_tables.cpp"] array_add(*src_files, tprint("%/%", IMGUI_PATH, it));
+    if !no_demo array_add(*src_files, tprint("%/imgui_demo.cpp", IMGUI_PATH));
+
+    for string.["imgui_te_context.cpp", "imgui_te_coroutine.cpp", "imgui_te_engine.cpp", "imgui_te_exporters.cpp", "imgui_te_perftool.cpp", "imgui_te_ui.cpp", "imgui_te_utils.cpp", "imgui_capture_tool.cpp"] {
+        array_add(*src_files, tprint("%/%", TEST_ENGINE_PATH, it));
+    }
+
+    // Our own coroutines (test_engine.jai), so no std::thread
+    defines :: string.["IMGUI_USE_WCHAR32", "IMGUI_ENABLE_TEST_ENGINE", "IMGUI_TEST_ENGINE_ENABLE_CAPTURE=1", "IMGUI_TEST_ENGINE_ENABLE_COROUTINE_STDTHREAD_IMPL=0"];
+
+    success := true;
+
+    #if OS == .WINDOWS {
+
+        extra: [..]string;
+        array_add(*extra, "/DIMGUI_API=__declspec(dllexport)", "/DIMGUI_DISABLE_WIN32_DEFAULT_IME_FUNCTIONS", tprint("/I%", IMGUI_PATH), tprint("/I%", TEST_ENGINE_PATH));
+        for defines array_add(*extra, tprint("/D%", it));
+
+        success = build_cpp_static_lib("windows/ImGui_test_engine.static", ..src_files, extra = extra, debug = compile_debug);
+
+    } else #if OS == .LINUX {
+
+        extra: [..]string;
+        array_add(*extra, "-std=c++20", "-fno-exceptions", "-fno-rtti", "-fno-threadsafe-statics", "-fPIC", tprint("-I%", IMGUI_PATH), tprint("-I%", TEST_ENGINE_PATH));
+        for defines array_add(*extra, tprint("-D%", it));
+
+        success = build_cpp_static_lib("linux/ImGui_test_engine", ..src_files, extra = extra, debug = compile_debug);
+
+    } else #if OS == .MACOS {
+
+        #import "Process";
+
+        for arch: string.["x86_64", "arm64"] {
+
+            extra: [..]string;
+            array_add(*extra, "-arch", arch, "-std=c++20", "-fno-exceptions", "-fno-rtti", "-fno-threadsafe-statics", tprint("-I%", IMGUI_PATH), tprint("-I%", TEST_ENGINE_PATH));
+            array_add(*extra, ifx arch == "arm64" then macos_arm64_version_arg else macos_x64_version_arg);
+            for defines array_add(*extra, tprint("-D%", it));
+
+            success &&= build_cpp_static_lib(tprint("macos/ImGui_test_engine_%", arch), ..src_files, extra = extra, debug = compile_debug);
+        }
+
+        run_result := run_command("lipo", "-create", "macos/ImGui_test_engine_x86_64.a", "macos/ImGui_test_engine_arm64.a", "-output", "macos/ImGui_test_engine.a");
+        success &&= run_result.exit_code == 0;
+    }
+
+    if !success return false;
+
+    defer {
+        deinit(*enums_for_typedefs);
+        array_reset(*begin_end_string_args);
+    }
+
+    generating_internal = true;
+    only_from_path = "imgui_test_engine/";
+
+    make_directory_if_it_does_not_exist("test_engine");
+
+    output_filename: string;
+    opts: Generate_Bindings_Options;
+    {
+        using opts;
+
+        #if OS == .WINDOWS {
+            array_add(*library_search_paths, "windows");
+            array_add(*libraries, .{filename="ImGui_test_engine.static", identifier="imgui_test_engine"});
+            output_filename = "test_engine/windows.jai";
+            footer = "imgui_test_engine :: #library,no_dll \"../windows/ImGui_test_engine.static\";\n";
+        } else {
+            #if OS == .LINUX  array_add(*library_search_paths, "linux");
+            #if OS == .MACOS {
+                array_add(*library_search_paths, "macos");
+
+                // Like the SDL backend, macOS doesn't find the library, so its functions are kept and renamed below
+                strip_flags &= ~.SYMBOLS_WITH_UNKNOWN_FOREIGN_LIBS;
+            }
+            array_add(*libraries, .{filename="ImGui_test_engine", identifier="imgui_test_engine"});
+            output_filename = "test_engine/unix.jai";
+            footer = #string END
+#if OS == .MACOS    imgui_test_engine :: #library,no_dll "../macos/ImGui_test_engine";
+#if OS == .LINUX    imgui_test_engine :: #library,no_dll "../linux/ImGui_test_engine";
+END;
+        }
+
+        generate_library_declarations = false;
+        header = HEADER_FILE_TYPE;
+
+        array_add(*include_paths, IMGUI_PATH, TEST_ENGINE_PATH);
+        for string.["imgui_te_engine.h", "imgui_te_context.h", "imgui_te_ui.h", "imgui_te_exporters.h", "imgui_te_utils.h", "imgui_te_coroutine.h"] {
+            array_add(*source_files, tprint("%/%", TEST_ENGINE_PATH, it));
+        }
+
+        array_add(*extra_clang_arguments, "-x", "c++", "-DWIN32_LEAN_AND_MEAN");
+        for defines array_add(*extra_clang_arguments, tprint("-D%", it));
+
+        array_add(*flatten_namespaces, "ImGui");
+        array_add(*strip_prefixes, "ImGui");
+        auto_detect_enum_prefixes = false;
+        log_stripped_declarations = false;
+        generate_compile_time_struct_checks = struct_checks;
+        strip_flags |= .INLINED_FUNCTIONS;
+
+        visitor = imgui_visitor;
+        get_func_args_for_printing = imgui_get_function_arg_for_printing;
+    }
+
+    success = generate_bindings(opts, output_filename);
+
+    #if OS == .MACOS {
+        if success {
+            contents, read_ok := read_entire_file(output_filename);
+            success = read_ok;
+
+            if read_ok {
+                contents = replace(contents, "#foreign __UnknownLib", "#foreign imgui_test_engine");
+                contents = replace(contents, "#elsewhere __UnknownLib", "#elsewhere imgui_test_engine");
+                success = write_entire_file(output_filename, contents);
+            }
+        }
+
+        if !success log_error("failed to replace __UnknownLib with imgui_test_engine in '%'", output_filename);
+    }
+
+    if inline_functions.count {
+        log("% inline functions have no library symbol and are left out", inline_functions.count);
+        for inline_functions log("    %", it);
+    }
+
+    return success;
+}
+
+// MSVC packs adjacent bitfields whose types have the same size into one unit, like "ImU8 A : 2; ImS8 B : 2; bool C : 1".
+// The generator only packs bitfields of the same type, and leaves bool ones as a byte each, so the bitfields clang
+// put in one unit are grouped here, else structs like ImGuiTableColumn come out bigger than ImGui's.
+merge_split_bitfields :: (_struct: *Struct) {
+
+    if _struct.flags & .IS_UNION return;
+
+    merged: [..]*Declaration;
+    current: *Bitfield;
+    unit_bits := 0;
+    group_end := 0; // In bits, rounded up to a whole unit
+    changed := false;
+
+    for decl: _struct.declarations {
+
+        // A group the generator made, or a bitfield it left on its own
+        members: []*Declaration;
+        if decl.kind == .BITFIELD {
+            members = (cast(*Bitfield) decl).members;
+        } else if decl.kind == .DECLARATION && decl.bitfield_width > 0 {
+            members = .[decl];
+        }
+
+        if !members {
+            current = null;
+            array_add(*merged, decl);
+            continue;
+        }
+
+        first := members[0];
+        bits := get_primitive_or_array_primitive_type_size(first.type, first) * 8;
+        if bits < 0 bits = first.type.size * 8;
+
+        last := members[members.count - 1];
+        end := last.bit_offset_in_parent + last.bitfield_width;
+
+        // Clang placed it in a unit the current group already uses, so it belongs to the group
+        if current && bits == unit_bits && first.bit_offset_in_parent < group_end {
+            array_add(*current.members, ..members);
+            group_end = (end + unit_bits - 1) / unit_bits * unit_bits;
+            changed = true;
+            continue;
+        }
+
+        unit_bits = bits;
+        group_end = ifx bits > 0 then (end + bits - 1) / bits * bits else 0;
+
+        if decl.kind == .BITFIELD {
+            current = cast(*Bitfield) decl;
+        } else {
+            current = New(Bitfield);
+            current.parent = _struct;
+            current.name = decl.name;
+            current.location = decl.location;
+            current.bit_offset_in_parent = decl.bit_offset_in_parent;
+            current.flags |= .GENERATE_HELPERS;
+            array_add(*current.members, decl);
+            changed = true;
+        }
+
+        array_add(*merged, current);
+    }
+
+    if !changed return;
+
+    _struct.declarations = merged;
+
+    // Sized again now that they hold more members, and numbered when there's more than one
+    bitfield_count := 0;
+    for _struct.declarations {
+        if it.kind == .BITFIELD bitfield_count += 1;
+    }
+
+    bitfield_index := 0;
+    for _struct.declarations {
+        if it.kind != .BITFIELD continue;
+
+        bitfield := cast(*Bitfield) it;
+        bitfield.output_name = ifx bitfield_count > 1 then tprint("__bitfield%", bitfield_index) else "__bitfield";
+        bitfield.type = null;
+        bitfield.alignment_type = null;
+        finish_bitfield(bitfield, it_index);
+
+        bitfield_index += 1;
+    }
+}
+
+// The header a declaration comes from, with forward slashes
+declaration_file :: (decl: *Declaration) -> string {
+    if !decl.location.file return "";
+
+    name := clang_getFileName(decl.location.file);
+    defer clang_disposeString(name);
+
+    path := copy_string(to_string(clang_getCString(name)),, temp);
+    path_overwrite_separators(path, #char "/");
+    return path;
+}
+
 begin_end_string_args: [..]*Declaration;
 enums_for_typedefs: Table(string, *Enum);
 prefixes_to_keep: [..]string;
+inline_functions: [..]string;
+generating_internal: bool;
+only_from_path: string; // When set, top-level declarations from other headers are left out
 
 imgui_visitor :: (decl: *Declaration, parent_decl: *Declaration) -> Declaration_Visit_Result {
 
@@ -542,6 +815,21 @@ imgui_visitor :: (decl: *Declaration, parent_decl: *Declaration) -> Declaration_
         return name;
     }
 
+    // On macOS Jai misreads this one's mangled name (ImVector<ImDrawList*>* with a substitution) and fails the build
+    if parent_decl && parent_decl.kind == .NAMESPACE && decl.name == "AddDrawListToDrawDataEx" {
+        decl.decl_flags |= .OMIT_FROM_OUTPUT;
+        return .STOP;
+    }
+
+    // Namespaces are reopened across headers, so their members are filtered by header too
+    if only_from_path && parent_decl && parent_decl.kind == .NAMESPACE && !contains(declaration_file(decl), only_from_path) {
+        decl.decl_flags |= .OMIT_FROM_OUTPUT;
+        return .STOP;
+    }
+
+    // Internal structs hold an ImGuiTextBuffer, so they need it for their layout
+    if !parent_decl && generating_internal && !only_from_path && decl.name == "ImGuiTextBuffer" return .RECURSE;
+
     if !parent_decl {
         if array_find(DECLARATIONS_TO_OMIT, decl.name) {
             decl.decl_flags |= .OMIT_FROM_OUTPUT;
@@ -549,7 +837,9 @@ imgui_visitor :: (decl: *Declaration, parent_decl: *Declaration) -> Declaration_
         }
         if decl.name == "ImGuiContext" {
             decl.output_name = decl.name; // Don’t shorten ImGuiContext to Context as this would conflict
+            decl.decl_flags |= .TYPE_INFO_NONE; // Internal fills it in with over 20 KB of Type_Info
         }
+        if decl.name == "ImGuiTestContext" decl.decl_flags |= .TYPE_INFO_NONE; // Over 14 KB of Type_Info
 
         if decl.kind == .TYPEDEF {
             old_name := decl.name;
@@ -578,6 +868,41 @@ imgui_visitor :: (decl: *Declaration, parent_decl: *Declaration) -> Declaration_
                 }
             }
         }
+
+        // The test engine's file only has its own declarations, ImGui's come from the internal file
+        if only_from_path && !contains(declaration_file(decl), only_from_path) {
+            decl.decl_flags |= .OMIT_FROM_OUTPUT;
+            return .STOP;
+        }
+    }
+
+    // A negated enum value as a template argument prints as "-xx Enum.Value", which doesn't compile, so it becomes its number
+    if decl.type {
+        for * decl.type.template_instantiation_params {
+
+            if it.*.kind != .UNARY_OPERATOR continue;
+            unary := cast(*Unary_Operator) it.*;
+            if unary.op != "-" || unary.child.kind != .LITERAL continue;
+
+            child := cast(*Literal) unary.child;
+            member: *Declaration;
+            if child.literal_kind == .ENUM member = child.enum_value;
+            if child.literal_kind == .IDENTIFIER member = child.identifier;
+            if !member || !member.expression || member.expression.kind != .LITERAL continue;
+
+            value := cast(*Literal) member.expression;
+            if value.literal_kind != .INTEGER continue;
+
+            number := New(Literal);
+            number.literal_kind = .INTEGER;
+            number.int_value = -value.int_value;
+            it.* = number;
+        }
+    }
+
+    // The generator turns a template argument, like ImSmallStack_<ImDrawFlags,3>'s 3, into the field's default value
+    if parent_decl && parent_decl.kind == .STRUCT && decl.kind == .DECLARATION && decl.type && decl.type.template_instantiation_params.count {
+        decl.expression = null;
     }
 
     // Look for function arguments with "typedef" types.
@@ -594,18 +919,38 @@ imgui_visitor :: (decl: *Declaration, parent_decl: *Declaration) -> Declaration_
         }
     }
 
+    if decl.kind == .STRUCT merge_split_bitfields(cast(*Struct) decl);
+
     if decl.kind == .ENUM {
         // ImGui has lots of enums that should be enum flags. Luckily, they all end in "…Flags_".
         if ends_with(decl.name, "Flags_") {
             en := cast(*Enum)decl;
             en.flags |= .IS_ENUM_FLAGS;
             en.flags |= .VALUES_IN_HEX;
+
+            // Negative values like ~0x7FFFFFF0 print as 64 bits, out of range for s32 flags
+            for en.enumerates {
+                if !it.expression || it.expression.kind != .LITERAL continue;
+
+                literal := cast(*Literal) it.expression;
+                if literal.literal_kind != .INTEGER || literal.int_value >= 0 continue;
+
+                literal.int_value &= 0xFFFF_FFFF;
+            }
         }
     }
 
     if decl.kind == .FUNCTION {
         func := cast(*Function)decl;
         type := func.type.type_of_function;
+
+        if type.flags & .INLINE {
+            name := decl.name;
+            if parent_decl && parent_decl.kind == .STRUCT name = tprint("%::%", parent_decl.name, decl.name);
+            // The generator frees its own allocations once done, so the list keeps its own
+            if !inline_functions.allocator.proc inline_functions.allocator = context.default_allocator;
+            array_add(*inline_functions, copy_string(name,, context.default_allocator));
+        }
         // ImGui also has functions with pairs of arguments like "text_begin" and "text_end"
         // for the pointers to the beginning and end of a string. We'll generate wrappers for
         // those function which take a jai string.
@@ -691,6 +1036,41 @@ imgui_get_function_arg_for_printing :: (func: *Function, type: *Function_Type, m
 #import "File";
 #import "Hash_Table";
 #import "String";
+
+// C's FILE, which ImGui only uses through pointers
+HEADER_FILE_TYPE :: #string END
+#scope_file
+FILE :: void;
+#scope_export
+END
+
+// imgui.h macros the generator can't convert. ImDrawCallback_ResetRenderState is obsolete, use
+// GetPlatformIO().DrawCallback_ResetRenderState.
+FOOTER_CONSTANTS :: #string END
+#scope_export
+
+IM_COL32 :: inline (r: u32, g: u32, b: u32, a: u32) -> u32 {
+    return (a << IM_COL32_A_SHIFT) | (b << IM_COL32_B_SHIFT) | (g << IM_COL32_G_SHIFT) | (r << IM_COL32_R_SHIFT);
+}
+
+IM_COL32_WHITE       :: (255 << IM_COL32_A_SHIFT) | (255 << IM_COL32_B_SHIFT) | (255 << IM_COL32_G_SHIFT) | (255 << IM_COL32_R_SHIFT);
+IM_COL32_BLACK       :: 255 << IM_COL32_A_SHIFT;
+IM_COL32_BLACK_TRANS :: 0;
+
+#scope_file
+END
+
+FOOTER_UNIX_INTERNAL :: #string END
+
+#if TEST_ENGINE {
+    #if OS == .MACOS    imgui :: #library,no_dll "../macos/ImGui_test_engine";
+    #if OS == .LINUX    imgui :: #library,no_dll "../linux/ImGui_test_engine";
+} else {
+    #if OS == .MACOS    imgui :: #library,no_dll "../macos/ImGui";
+    #if OS == .LINUX    imgui :: #library,no_dll "../linux/ImGui";
+}
+
+END
 
 FOOTER_UNIX :: #string END
 

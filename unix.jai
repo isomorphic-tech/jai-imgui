@@ -7,8 +7,8 @@
 
 
 IMGUI_USE_WCHAR32 :: 1;
-IMGUI_VERSION :: "1.92.7";
-IMGUI_VERSION_NUM :: 19270;
+IMGUI_VERSION :: "1.93.1";
+IMGUI_VERSION_NUM :: 19310;
 
 ImTextureID_Invalid :: cast(ImTextureID) 0;
 
@@ -24,8 +24,6 @@ IM_COL32_G_SHIFT :: 8;
 IM_COL32_B_SHIFT :: 16;
 IM_COL32_A_SHIFT :: 24;
 IM_COL32_A_MASK :: 0xFF000000;
-
-IM_DRAWLIST_TEX_LINES_WIDTH_MAX :: 32;
 
 ImFontAtlasRectId_Invalid :: -1;
 
@@ -47,7 +45,7 @@ ImFontAtlasBuilder :: struct {}
 ImFontLoader :: struct {}
 
 // Forward declarations: ImGui layer
-ImGuiContext :: struct {}
+ImGuiContext :: struct #type_info_none {}
 
 // Enumerations
 // - We don't use strongly typed enums much because they add constraints (can't extend in private code, can't store typed in bit fields, extra casting on iteration)
@@ -251,7 +249,6 @@ Key :: enum s32 {
     Mod_Mask_           :: 61440;
 
     COUNT               :: 667;
-    Mod_Shortcut        :: 4096;
 
     ImGuiKey_None                :: None;
     ImGuiKey_NamedKey_BEGIN      :: NamedKey_BEGIN;
@@ -426,7 +423,6 @@ Key :: enum s32 {
     ImGuiMod_Mask_               :: Mod_Mask_;
 
     ImGuiKey_COUNT               :: COUNT;
-    ImGuiMod_Shortcut            :: Mod_Shortcut;
 }
 
 // Enumeration for AddMouseSourceEvent() actual source of Mouse Input data.
@@ -787,6 +783,7 @@ GetID :: (ptr_id: *void) -> ID #foreign imgui "_ZN5ImGui5GetIDEPKv";
 GetID :: (int_id: s32) -> ID #foreign imgui "_ZN5ImGui5GetIDEi";
 
 // Widgets: Text
+// - Note that all functions taking format strings in the API may be passed ("%s", text) or ("%.*s", text_len, text): which will automatically bypass the formatter.
 TextUnformatted :: (text: *u8, text_end: *u8 = null) -> void #foreign imgui "_ZN5ImGui15TextUnformattedEPKcS1_";
 TextUnformatted :: (text: string) #no_context {
     TextUnformatted(text.data, text.data + text.count);
@@ -882,7 +879,7 @@ TextLinkOpenURL :: (label: *u8, url: *u8 = null) -> bool #foreign imgui "_ZN5ImG
 // Widgets: Images
 // - Read about ImTextureID/ImTextureRef  here: https://github.com/ocornut/imgui/wiki/Image-Loading-and-Displaying-Examples
 // - 'uv0' and 'uv1' are texture coordinates. Read about them from the same link above.
-// - Image() pads adds style.ImageBorderSize on each side, ImageButton() adds style.FramePadding on each side.
+// - Image() adds style.ImageBorderSize on each side, ImageButton() adds style.FramePadding on each side.
 // - ImageButton() draws a background based on regular Button() color + optionally an inner background if specified.
 // - An obsolete version of Image(), before 1.91.9 (March 2025), had a 'tint_col' parameter which is now supported by the ImageWithBg() function.
 Image :: (tex_ref: ImTextureRef, image_size: *ImVec2, uv0: *ImVec2, uv1: *ImVec2) -> void #foreign imgui "_ZN5ImGui5ImageE12ImTextureRefRK6ImVec2S3_S3_";
@@ -994,7 +991,6 @@ ColorButton :: (desc_id: *u8, col: *ImVec4, flags: ColorEditFlags = .None, size:
 ColorButton :: (desc_id: *u8, col: ImVec4, flags: ColorEditFlags = .None, size: ImVec2 = ImVec2.{0, 0}) -> bool #no_context {
     return ColorButton(desc_id, *col, flags, *size);
 }
-SetColorEditOptions :: (flags: ColorEditFlags) -> void #foreign imgui "_ZN5ImGui19SetColorEditOptionsEi";
 
 // Widgets: Trees
 // - TreeNode functions return true when the node is open, in which case you need to also call TreePop() when you are finished displaying the tree node contents.
@@ -1046,7 +1042,7 @@ CollapsingHeader :: (label: *u8, flags: TreeNodeFlags = .None) -> bool #foreign 
 CollapsingHeader :: (label: *u8, p_visible: *bool, flags: TreeNodeFlags = .None) -> bool #foreign imgui "_ZN5ImGui16CollapsingHeaderEPKcPbi";
 SetNextItemOpen :: (is_open: bool, cond: Cond = .None) -> void #foreign imgui "_ZN5ImGui15SetNextItemOpenEbi";
 SetNextItemStorageID :: (storage_id: ID) -> void #foreign imgui "_ZN5ImGui20SetNextItemStorageIDEj";
-TreeNodeGetOpen :: (storage_id: ID) -> bool #foreign imgui "_ZN5ImGui15TreeNodeGetOpenEj";
+TreeNodeGetOpen :: (storage_id: ID, flags: TreeNodeFlags = .None) -> bool #foreign imgui "_ZN5ImGui15TreeNodeGetOpenEji";
 
 // Widgets: Selectables
 // - A selectable highlights when hovered, and can display another color when selected.
@@ -1105,7 +1101,7 @@ Value :: (prefix: *u8, v: float, float_format: *u8 = null) -> void #foreign imgu
 // - Use BeginMenuBar() on a window ImGuiWindowFlags_MenuBar to append to its menu bar.
 // - Use BeginMainMenuBar() to create a menu bar at the top of the screen and append to it.
 // - Use BeginMenu() to create a menu. You can call BeginMenu() multiple time with the same identifier to append more items to it.
-// - Not that MenuItem() keyboardshortcuts are displayed as a convenience but _not processed_ by Dear ImGui at the moment.
+// - Note that MenuItem() keyboard shortcuts are displayed as a convenience but _not processed_ by Dear ImGui at the moment.
 BeginMenuBar :: () -> bool #foreign imgui "_ZN5ImGui12BeginMenuBarEv";
 EndMenuBar :: () -> void #foreign imgui "_ZN5ImGui10EndMenuBarEv";
 BeginMainMenuBar :: () -> bool #foreign imgui "_ZN5ImGui16BeginMainMenuBarEv";
@@ -1148,7 +1144,7 @@ SetItemTooltip :: (fmt: string, __args: ..Any) {
 
 // Popups, Modals
 //  - They block normal mouse hovering detection (and therefore most mouse interactions) behind them.
-//  - If not modal: they can be closed by clicking anywhere outside them, or by pressing ESCAPE.
+//  - If not modal: they can be closed by clicking anywhere outside them, or by pressing Escape (call 'Shortcut(ImGuiKey_Escape)' to claim a higher-priority shortcut).
 //  - Their visibility state (~bool) is held internally instead of being held by the programmer as we are used to with regular Begin*() calls.
 //  - The 3 properties above are related: we need to retain popup visibility state in the library because popups may be closed as any time.
 //  - You can bypass the hovering restriction by using ImGuiHoveredFlags_AllowWhenBlockedByPopup when calling IsItemHovered() or IsWindowHovered().
@@ -1161,15 +1157,17 @@ BeginPopupModal :: (name: *u8, p_open: *bool = null, flags: WindowFlags = .None)
 EndPopup :: () -> void #foreign imgui "_ZN5ImGui8EndPopupEv";
 
 // Popups: open/close functions
-//  - OpenPopup(): set popup state to open. ImGuiPopupFlags are available for opening options.
+//  - OpenPopup(): set popup state to open (unless one of the specified ImGuiPopupFlags prevent opening).
+//  - OpenPopupXXX() functions return true when the popup is toggled open, which allows you to capture local state if needed.
+//    You may also call IsWindowAppearing() inside the later BeginPopup() scope if you need to prepare/compute data for the popup.
 //  - If not modal: they can be closed by clicking anywhere outside them, or by pressing ESCAPE.
 //  - CloseCurrentPopup(): use inside the BeginPopup()/EndPopup() scope to close manually.
 //  - CloseCurrentPopup() is called by default by Selectable()/MenuItem() when activated (FIXME: need some options).
 //  - Use ImGuiPopupFlags_NoOpenOverExistingPopup to avoid opening a popup if there's already one at the same level. This is equivalent to e.g. testing for !IsAnyPopupOpen() prior to OpenPopup().
 //  - Use IsWindowAppearing() after BeginPopup() to tell if a window just opened.
-OpenPopup :: (str_id: *u8, popup_flags: PopupFlags = .None) -> void #foreign imgui "_ZN5ImGui9OpenPopupEPKci";
-OpenPopup :: (id: ID, popup_flags: PopupFlags = .None) -> void #foreign imgui "_ZN5ImGui9OpenPopupEji";
-OpenPopupOnItemClick :: (str_id: *u8 = null, popup_flags: PopupFlags = .None) -> void #foreign imgui "_ZN5ImGui20OpenPopupOnItemClickEPKci";
+OpenPopup :: (str_id: *u8, popup_flags: PopupFlags = .None) -> bool #foreign imgui "_ZN5ImGui9OpenPopupEPKci";
+OpenPopup :: (id: ID, popup_flags: PopupFlags = .None) -> bool #foreign imgui "_ZN5ImGui9OpenPopupEji";
+OpenPopupOnItemClick :: (str_id: *u8 = null, popup_flags: PopupFlags = .None) -> bool #foreign imgui "_ZN5ImGui20OpenPopupOnItemClickEPKci";
 CloseCurrentPopup :: () -> void #foreign imgui "_ZN5ImGui17CloseCurrentPopupEv";
 
 // Popups: Open+Begin popup combined functions helpers to create context menus.
@@ -1222,14 +1220,15 @@ TableNextColumn :: () -> bool #foreign imgui "_ZN5ImGui15TableNextColumnEv";
 TableSetColumnIndex :: (column_n: s32) -> bool #foreign imgui "_ZN5ImGui19TableSetColumnIndexEi";
 
 // Tables: Headers & Columns declaration
-// - Use TableSetupColumn() to specify label, resizing policy, default width/weight, id, various other flags etc.
+// - Use TableSetupColumn() to specify label, resizing policy, default width/weight, various other flags etc.
+//   (the trailing 'ImGuiID user_data', which used to be referred to as 'ImGuiID user_id', is merely user data that is blindly copied in ImGuiTableColumnSortSpecs).
 // - Use TableHeadersRow() to create a header row and automatically submit a TableHeader() for each column.
 //   Headers are required to perform: reordering, sorting, and opening the context menu.
 //   The context menu can also be made available in columns body using ImGuiTableFlags_ContextMenuInBody.
 // - You may manually submit headers using TableNextRow() + TableHeader() calls, but this is only useful in
 //   some advanced use cases (e.g. adding custom widgets in header row).
 // - Use TableSetupScrollFreeze() to lock columns/rows so they stay visible when scrolled. When freezing columns you would usually also use ImGuiTableColumnFlags_NoHide on them.
-TableSetupColumn :: (label: *u8, flags: TableColumnFlags = .None, init_width_or_weight: float = 0.0, user_id: ID = 0) -> void #foreign imgui "_ZN5ImGui16TableSetupColumnEPKcifj";
+TableSetupColumn :: (label: *u8, flags: TableColumnFlags = .None, init_width_or_weight: float = 0.0, user_data: ID = 0) -> void #foreign imgui "_ZN5ImGui16TableSetupColumnEPKcifj";
 TableSetupScrollFreeze :: (cols: s32, rows: s32) -> void #foreign imgui "_ZN5ImGui22TableSetupScrollFreezeEii";
 TableHeader :: (label: *u8) -> void #foreign imgui "_ZN5ImGui11TableHeaderEPKc";
 TableHeadersRow :: () -> void #foreign imgui "_ZN5ImGui15TableHeadersRowEv";
@@ -1332,7 +1331,7 @@ AcceptDragDropPayload :: (type: *u8, flags: DragDropFlags = .None) -> *Payload #
 EndDragDropTarget :: () -> void #foreign imgui "_ZN5ImGui17EndDragDropTargetEv";
 GetDragDropPayload :: () -> *Payload #foreign imgui "_ZN5ImGui18GetDragDropPayloadEv";
 
-// Disabling [BETA API]
+// Disabling
 // - Disable all user interactions and dim items visuals (applying style.DisabledAlpha over current colors)
 // - Those can be nested but it cannot be used to enable an already disabled section (a single BeginDisabled(true) in the stack is enough to keep everything disabled)
 // - Tooltips windows are automatically opted out of disabling. Note that IsItemHovered() by default returns false on disabled items, unless using ImGuiHoveredFlags_AllowWhenDisabled.
@@ -1364,6 +1363,7 @@ SetNextItemAllowOverlap :: () -> void #foreign imgui "_ZN5ImGui23SetNextItemAllo
 IsItemHovered :: (flags: HoveredFlags = .None) -> bool #foreign imgui "_ZN5ImGui13IsItemHoveredEi";
 IsItemActive :: () -> bool #foreign imgui "_ZN5ImGui12IsItemActiveEv";
 IsItemFocused :: () -> bool #foreign imgui "_ZN5ImGui13IsItemFocusedEv";
+IsItemDisabled :: () -> bool #foreign imgui "_ZN5ImGui14IsItemDisabledEv";
 IsItemClicked :: (mouse_button: MouseButton = .Left) -> bool #foreign imgui "_ZN5ImGui13IsItemClickedEi";
 IsItemVisible :: () -> bool #foreign imgui "_ZN5ImGui13IsItemVisibleEv";
 IsItemEdited :: () -> bool #foreign imgui "_ZN5ImGui12IsItemEditedEv";
@@ -1379,6 +1379,7 @@ GetItemRectMin :: () -> ImVec2 #foreign imgui "_ZN5ImGui14GetItemRectMinEv";
 GetItemRectMax :: () -> ImVec2 #foreign imgui "_ZN5ImGui14GetItemRectMaxEv";
 GetItemRectSize :: () -> ImVec2 #foreign imgui "_ZN5ImGui15GetItemRectSizeEv";
 GetItemFlags :: () -> ItemFlags #foreign imgui "_ZN5ImGui12GetItemFlagsEv";
+GetItemClickedCountWithSingleClickDelay :: (mouse_button: MouseButton = .Left, delay: float = -1.0) -> s32 #foreign imgui "_ZN5ImGui39GetItemClickedCountWithSingleClickDelayEif";
 
 // Viewports
 // - Currently represents the Platform Window created by the application which is hosting our Dear ImGui windows.
@@ -1459,10 +1460,11 @@ SetNextItemShortcut :: (key_chord: KeyChord, flags: InputFlags = .None) -> void 
 // Inputs Utilities: Key/Input Ownership [BETA]
 // - One common use case would be to allow your items to disable standard inputs behaviors such
 //   as Tab or Alt key handling, Mouse Wheel scrolling, etc.
-//   e.g. Button(...); SetItemKeyOwner(ImGuiKey_MouseWheelY); to make hovering/activating a button disable wheel for scrolling.
+//   e.g. `Button(...); if (SetItemKeyOwner(ImGuiKey_MouseWheelY)) { ... }` to make hovering/activating a button disable wheel for scrolling.
 // - Reminder ImGuiKey enum include access to mouse buttons and gamepad, so key ownership can apply to them.
+// - The return value of SetItemKeyOwner() says if ownership has been requested for the item, which is a shortcut to calling yet non-public TestKeyOwner() function.
 // - Many related features are still in imgui_internal.h. For instance, most IsKeyXXX()/IsMouseXXX() functions have an owner-id-aware version.
-SetItemKeyOwner :: (key: Key) -> void #foreign imgui "_ZN5ImGui15SetItemKeyOwnerE8ImGuiKey";
+SetItemKeyOwner :: (key: Key) -> bool #foreign imgui "_ZN5ImGui15SetItemKeyOwnerE8ImGuiKey";
 
 // Inputs Utilities: Mouse
 // - To refer to a mouse button, you may use named enums in your code e.g. ImGuiMouseButton_Left, ImGuiMouseButton_Right.
@@ -1472,7 +1474,7 @@ IsMouseDown :: (button: MouseButton) -> bool #foreign imgui "_ZN5ImGui11IsMouseD
 IsMouseClicked :: (button: MouseButton, repeat := false) -> bool #foreign imgui "_ZN5ImGui14IsMouseClickedEib";
 IsMouseReleased :: (button: MouseButton) -> bool #foreign imgui "_ZN5ImGui15IsMouseReleasedEi";
 IsMouseDoubleClicked :: (button: MouseButton) -> bool #foreign imgui "_ZN5ImGui20IsMouseDoubleClickedEi";
-IsMouseReleasedWithDelay :: (button: MouseButton, delay: float) -> bool #foreign imgui "_ZN5ImGui24IsMouseReleasedWithDelayEif";
+IsMouseReleasedWithDelay :: (button: MouseButton, delay: float = -1.0) -> bool #foreign imgui "_ZN5ImGui24IsMouseReleasedWithDelayEif";
 GetMouseClickedCount :: (button: MouseButton) -> s32 #foreign imgui "_ZN5ImGui20GetMouseClickedCountEi";
 IsMouseHoveringRect :: (r_min: *ImVec2, r_max: *ImVec2, clip := true) -> bool #foreign imgui "_ZN5ImGui19IsMouseHoveringRectERK6ImVec2S2_b";
 IsMouseHoveringRect :: (r_min: ImVec2, r_max: ImVec2, clip := true) -> bool #no_context {
@@ -1540,6 +1542,9 @@ DestroyPlatformWindows :: () -> void #foreign imgui "_ZN5ImGui22DestroyPlatformW
 FindViewportByID :: (viewport_id: ID) -> *Viewport #foreign imgui "_ZN5ImGui16FindViewportByIDEj";
 FindViewportByPlatformHandle :: (platform_handle: *void) -> *Viewport #foreign imgui "_ZN5ImGui28FindViewportByPlatformHandleEPv";
 
+// OBSOLETED in 1.92.9 (from July 2026)
+SetColorEditOptions :: (flags: ColorEditFlags) -> void #foreign imgui "_ZN5ImGui19SetColorEditOptionsEi";
+
 SetWindowFontScale :: (scale: float) -> void #foreign imgui "_ZN5ImGui18SetWindowFontScaleEf";
 
 // OBSOLETED in 1.91.9 (from February 2025)
@@ -1548,6 +1553,7 @@ Image :: (tex_ref: ImTextureRef, image_size: ImVec2, uv0: ImVec2, uv1: ImVec2, t
     Image(tex_ref, *image_size, *uv0, *uv1, *tint_col, *border_col);
 }
 
+// OBSOLETED in 1.91.0 (from July 2024)
 // You do not need those functions! See #7838 on GitHub for more info.
 GetContentRegionMax :: () -> ImVec2 #foreign imgui "_ZN5ImGui19GetContentRegionMaxEv";
 GetWindowContentRegionMin :: () -> ImVec2 #foreign imgui "_ZN5ImGui25GetWindowContentRegionMinEv";
@@ -1657,23 +1663,35 @@ ChildFlags :: enum_flags u32 {
 // Flags for ImGui::PushItemFlag()
 // (Those are shared by all submitted items)
 ItemFlags :: enum_flags u32 {
-    None              :: 0x0;
-    NoTabStop         :: 0x1;
-    NoNav             :: 0x2;
-    NoNavDefaultFocus :: 0x4;
-    ButtonRepeat      :: 0x8;
-    AutoClosePopups   :: 0x10;
-    AllowDuplicateId  :: 0x20;
-    Disabled          :: 0x40;
+    None                  :: 0x0;
+    NoTabStop             :: 0x1;
+    NoNav                 :: 0x2;
+    NoNavDefaultFocus     :: 0x4;
+    ButtonRepeat          :: 0x8;
+    AutoClosePopups       :: 0x10;
+    AllowDuplicateId      :: 0x20;
+    Disabled              :: 0x40;
 
-    ImGuiItemFlags_None              :: None;
-    ImGuiItemFlags_NoTabStop         :: NoTabStop;
-    ImGuiItemFlags_NoNav             :: NoNav;
-    ImGuiItemFlags_NoNavDefaultFocus :: NoNavDefaultFocus;
-    ImGuiItemFlags_ButtonRepeat      :: ButtonRepeat;
-    ImGuiItemFlags_AutoClosePopups   :: AutoClosePopups;
-    ImGuiItemFlags_AllowDuplicateId  :: AllowDuplicateId;
-    ImGuiItemFlags_Disabled          :: Disabled;
+    LiveEditOnInputText   :: 0x80;
+    LiveEditOnInputScalar :: 0x100;
+    LiveEditOnInput       :: 0x180;
+
+    MixedValue            :: 0x200;
+
+    ImGuiItemFlags_None                  :: None;
+    ImGuiItemFlags_NoTabStop             :: NoTabStop;
+    ImGuiItemFlags_NoNav                 :: NoNav;
+    ImGuiItemFlags_NoNavDefaultFocus     :: NoNavDefaultFocus;
+    ImGuiItemFlags_ButtonRepeat          :: ButtonRepeat;
+    ImGuiItemFlags_AutoClosePopups       :: AutoClosePopups;
+    ImGuiItemFlags_AllowDuplicateId      :: AllowDuplicateId;
+    ImGuiItemFlags_Disabled              :: Disabled;
+
+    ImGuiItemFlags_LiveEditOnInputText   :: LiveEditOnInputText;
+    ImGuiItemFlags_LiveEditOnInputScalar :: LiveEditOnInputScalar;
+    ImGuiItemFlags_LiveEditOnInput       :: LiveEditOnInput;
+
+    ImGuiItemFlags_MixedValue            :: MixedValue;
 }
 
 // Flags for ImGui::InputText()
@@ -1772,7 +1790,6 @@ TreeNodeFlags :: enum_flags u32 {
     DrawLinesToNodes     :: 0x100000;
 
     NavLeftJumpsBackHere :: 0x20000;
-    SpanTextWidth        :: 0x2000;
 
     ImGuiTreeNodeFlags_None                 :: None;
     ImGuiTreeNodeFlags_Selected             :: Selected;
@@ -1800,7 +1817,6 @@ TreeNodeFlags :: enum_flags u32 {
     ImGuiTreeNodeFlags_DrawLinesToNodes     :: DrawLinesToNodes;
 
     ImGuiTreeNodeFlags_NavLeftJumpsBackHere :: NavLeftJumpsBackHere;
-    ImGuiTreeNodeFlags_SpanTextWidth        :: SpanTextWidth;
 }
 
 // Flags for OpenPopup*(), BeginPopupContext*(), IsPopupOpen() functions.
@@ -1849,8 +1865,6 @@ SelectableFlags :: enum_flags u32 {
     Highlight         :: 0x20;
     SelectOnNav       :: 0x40;
 
-    DontClosePopups   :: 0x1;
-
     ImGuiSelectableFlags_None              :: None;
     ImGuiSelectableFlags_NoAutoClosePopups :: NoAutoClosePopups;
     ImGuiSelectableFlags_SpanAllColumns    :: SpanAllColumns;
@@ -1859,8 +1873,6 @@ SelectableFlags :: enum_flags u32 {
     ImGuiSelectableFlags_AllowOverlap      :: AllowOverlap;
     ImGuiSelectableFlags_Highlight         :: Highlight;
     ImGuiSelectableFlags_SelectOnNav       :: SelectOnNav;
-
-    ImGuiSelectableFlags_DontClosePopups   :: DontClosePopups;
 }
 
 // Flags for ImGui::BeginCombo()
@@ -2074,8 +2086,6 @@ DragDropFlags :: enum_flags u32 {
     AcceptDrawAsHovered      :: 0x2000;
     AcceptPeekOnly           :: 0xc00;
 
-    SourceAutoExpirePayload  :: 0x20;
-
     ImGuiDragDropFlags_None                     :: None;
 
     ImGuiDragDropFlags_SourceNoPreviewTooltip   :: SourceNoPreviewTooltip;
@@ -2092,8 +2102,6 @@ DragDropFlags :: enum_flags u32 {
     ImGuiDragDropFlags_AcceptNoPreviewTooltip   :: AcceptNoPreviewTooltip;
     ImGuiDragDropFlags_AcceptDrawAsHovered      :: AcceptDrawAsHovered;
     ImGuiDragDropFlags_AcceptPeekOnly           :: AcceptPeekOnly;
-
-    ImGuiDragDropFlags_SourceAutoExpirePayload  :: SourceAutoExpirePayload;
 }
 
 // A primary data type
@@ -2252,55 +2260,53 @@ Col :: enum u32 {
     ScrollbarGrabHovered      :: 16;
     ScrollbarGrabActive       :: 17;
     CheckMark                 :: 18;
-    SliderGrab                :: 19;
-    SliderGrabActive          :: 20;
-    Button                    :: 21;
-    ButtonHovered             :: 22;
-    ButtonActive              :: 23;
-    Header                    :: 24;
-    HeaderHovered             :: 25;
-    HeaderActive              :: 26;
-    Separator                 :: 27;
-    SeparatorHovered          :: 28;
-    SeparatorActive           :: 29;
-    ResizeGrip                :: 30;
-    ResizeGripHovered         :: 31;
-    ResizeGripActive          :: 32;
-    InputTextCursor           :: 33;
-    TabHovered                :: 34;
-    Tab                       :: 35;
-    TabSelected               :: 36;
-    TabSelectedOverline       :: 37;
-    TabDimmed                 :: 38;
-    TabDimmedSelected         :: 39;
-    TabDimmedSelectedOverline :: 40;
-    DockingPreview            :: 41;
-    DockingEmptyBg            :: 42;
-    PlotLines                 :: 43;
-    PlotLinesHovered          :: 44;
-    PlotHistogram             :: 45;
-    PlotHistogramHovered      :: 46;
-    TableHeaderBg             :: 47;
-    TableBorderStrong         :: 48;
-    TableBorderLight          :: 49;
-    TableRowBg                :: 50;
-    TableRowBgAlt             :: 51;
-    TextLink                  :: 52;
-    TextSelectedBg            :: 53;
-    TreeLines                 :: 54;
-    DragDropTarget            :: 55;
-    DragDropTargetBg          :: 56;
-    UnsavedMarker             :: 57;
-    NavCursor                 :: 58;
-    NavWindowingHighlight     :: 59;
-    NavWindowingDimBg         :: 60;
-    ModalWindowDimBg          :: 61;
-    COUNT                     :: 62;
+    CheckboxSelectedBg        :: 19;
+    SliderGrab                :: 20;
+    SliderGrabActive          :: 21;
+    Button                    :: 22;
+    ButtonHovered             :: 23;
+    ButtonActive              :: 24;
+    Header                    :: 25;
+    HeaderHovered             :: 26;
+    HeaderActive              :: 27;
+    Separator                 :: 28;
+    SeparatorHovered          :: 29;
+    SeparatorActive           :: 30;
+    ResizeGrip                :: 31;
+    ResizeGripHovered         :: 32;
+    ResizeGripActive          :: 33;
+    InputTextCursor           :: 34;
+    TabHovered                :: 35;
+    Tab                       :: 36;
+    TabSelected               :: 37;
+    TabSelectedOverline       :: 38;
+    TabDimmed                 :: 39;
+    TabDimmedSelected         :: 40;
+    TabDimmedSelectedOverline :: 41;
+    DockingPreview            :: 42;
+    DockingEmptyBg            :: 43;
+    PlotLines                 :: 44;
+    PlotLinesHovered          :: 45;
+    PlotHistogram             :: 46;
+    PlotHistogramHovered      :: 47;
+    TableHeaderBg             :: 48;
+    TableBorderStrong         :: 49;
+    TableBorderLight          :: 50;
+    TableRowBg                :: 51;
+    TableRowBgAlt             :: 52;
+    TextLink                  :: 53;
+    TextSelectedBg            :: 54;
+    TreeLines                 :: 55;
+    DragDropTarget            :: 56;
+    DragDropTargetBg          :: 57;
+    UnsavedMarker             :: 58;
+    NavCursor                 :: 59;
+    NavWindowingHighlight     :: 60;
+    NavWindowingDimBg         :: 61;
+    ModalWindowDimBg          :: 62;
+    COUNT                     :: 63;
 
-    TabActive                 :: 36;
-    TabUnfocused              :: 38;
-    TabUnfocusedActive        :: 39;
-    NavHighlight              :: 58;
+    NavHighlight              :: 59;
 
     ImGuiCol_Text                      :: Text;
     ImGuiCol_TextDisabled              :: TextDisabled;
@@ -2321,6 +2327,7 @@ Col :: enum u32 {
     ImGuiCol_ScrollbarGrabHovered      :: ScrollbarGrabHovered;
     ImGuiCol_ScrollbarGrabActive       :: ScrollbarGrabActive;
     ImGuiCol_CheckMark                 :: CheckMark;
+    ImGuiCol_CheckboxSelectedBg        :: CheckboxSelectedBg;
     ImGuiCol_SliderGrab                :: SliderGrab;
     ImGuiCol_SliderGrabActive          :: SliderGrabActive;
     ImGuiCol_Button                    :: Button;
@@ -2366,9 +2373,6 @@ Col :: enum u32 {
     ImGuiCol_ModalWindowDimBg          :: ModalWindowDimBg;
     ImGuiCol_COUNT                     :: COUNT;
 
-    ImGuiCol_TabActive                 :: TabActive;
-    ImGuiCol_TabUnfocused              :: TabUnfocused;
-    ImGuiCol_TabUnfocusedActive        :: TabUnfocusedActive;
     ImGuiCol_NavHighlight              :: NavHighlight;
 }
 
@@ -2416,14 +2420,17 @@ StyleVar :: enum u32 {
     TableAngledHeadersTextAlign :: 32;
     TreeLinesSize               :: 33;
     TreeLinesRounding           :: 34;
-    ButtonTextAlign             :: 35;
-    SelectableTextAlign         :: 36;
-    SeparatorSize               :: 37;
-    SeparatorTextBorderSize     :: 38;
-    SeparatorTextAlign          :: 39;
-    SeparatorTextPadding        :: 40;
-    DockingSeparatorSize        :: 41;
-    COUNT                       :: 42;
+    MenuItemRounding            :: 35;
+    SelectableRounding          :: 36;
+    DragDropTargetRounding      :: 37;
+    ButtonTextAlign             :: 38;
+    SelectableTextAlign         :: 39;
+    SeparatorSize               :: 40;
+    SeparatorTextBorderSize     :: 41;
+    SeparatorTextAlign          :: 42;
+    SeparatorTextPadding        :: 43;
+    DockingSeparatorSize        :: 44;
+    COUNT                       :: 45;
 
     ImGuiStyleVar_Alpha                       :: Alpha;
     ImGuiStyleVar_DisabledAlpha               :: DisabledAlpha;
@@ -2460,6 +2467,9 @@ StyleVar :: enum u32 {
     ImGuiStyleVar_TableAngledHeadersTextAlign :: TableAngledHeadersTextAlign;
     ImGuiStyleVar_TreeLinesSize               :: TreeLinesSize;
     ImGuiStyleVar_TreeLinesRounding           :: TreeLinesRounding;
+    ImGuiStyleVar_MenuItemRounding            :: MenuItemRounding;
+    ImGuiStyleVar_SelectableRounding          :: SelectableRounding;
+    ImGuiStyleVar_DragDropTargetRounding      :: DragDropTargetRounding;
     ImGuiStyleVar_ButtonTextAlign             :: ButtonTextAlign;
     ImGuiStyleVar_SelectableTextAlign         :: SelectableTextAlign;
     ImGuiStyleVar_SeparatorSize               :: SeparatorSize;
@@ -2517,16 +2527,17 @@ ColorEditFlags :: enum_flags u32 {
     Float            :: 0x1000000;
     PickerHueBar     :: 0x2000000;
     PickerHueWheel   :: 0x4000000;
-    InputRGB         :: 0x8000000;
-    InputHSV         :: 0x10000000;
+    PickerNoRotate   :: 0x8000000;
+    InputRGB         :: 0x10000000;
+    InputHSV         :: 0x20000000;
 
-    DefaultOptions_  :: 0xa900000;
+    DefaultOptions_  :: 0x12900000;
 
     AlphaMask_       :: 0x7002;
     DisplayMask_     :: 0x700000;
     DataTypeMask_    :: 0x1800000;
     PickerMask_      :: 0x6000000;
-    InputMask_       :: 0x18000000;
+    InputMask_       :: 0x30000000;
 
     AlphaPreview     :: 0x0;
 
@@ -2556,6 +2567,7 @@ ColorEditFlags :: enum_flags u32 {
     ImGuiColorEditFlags_Float            :: Float;
     ImGuiColorEditFlags_PickerHueBar     :: PickerHueBar;
     ImGuiColorEditFlags_PickerHueWheel   :: PickerHueWheel;
+    ImGuiColorEditFlags_PickerNoRotate   :: PickerNoRotate;
     ImGuiColorEditFlags_InputRGB         :: InputRGB;
     ImGuiColorEditFlags_InputHSV         :: InputHSV;
 
@@ -2584,6 +2596,7 @@ SliderFlags :: enum_flags u32 {
     NoSpeedTweaks   :: 0x800;
     ColorMarkers    :: 0x1000;
     AlwaysClamp     :: 0x600;
+
     InvalidMask_    :: 0x7000000f;
 
     ImGuiSliderFlags_None            :: None;
@@ -2596,6 +2609,7 @@ SliderFlags :: enum_flags u32 {
     ImGuiSliderFlags_NoSpeedTweaks   :: NoSpeedTweaks;
     ImGuiSliderFlags_ColorMarkers    :: ColorMarkers;
     ImGuiSliderFlags_AlwaysClamp     :: AlwaysClamp;
+
     ImGuiSliderFlags_InvalidMask_    :: InvalidMask_;
 }
 
@@ -2887,7 +2901,7 @@ TableSortSpecs :: struct {
 
 // Sorting specification for one column of a table (sizeof == 12 bytes)
 TableColumnSortSpecs :: struct {
-    ColumnUserID:   ID; // User id of the column (if specified by a TableSetupColumn() call)
+    ColumnUserID:   ID; // User data for the column (if specified by a TableSetupColumn() call in the 'ImGuiID user_data' field). FIXME: Should be called 'UserData'..
     ColumnIndex:    ImS16; // Index of the column
     SortOrder:      ImS16; // Index within parent ImGuiTableSortSpecs (always stored in order starting from 0, tables sorted on a single criteria will always have a 0 here)
     SortDirection_: SortDirection; // ImGuiSortDirection_Ascending or ImGuiSortDirection_Descending
@@ -2948,7 +2962,7 @@ Style :: struct {
     TabBorderSize:                    float; // Thickness of border around tabs.
     TabMinWidthBase:                  float; // Minimum tab width, to make tabs larger than their contents. TabBar buttons are not affected.
     TabMinWidthShrink:                float; // Minimum tab width after shrinking, when using ImGuiTabBarFlags_FittingPolicyMixed policy.
-    TabCloseButtonMinWidthSelected:   float; // -1: always visible. 0.0f: visible when hovered. >0.0f: visible when hovered if minimum width.
+    TabCloseButtonMinWidthSelected:   float; // -1: always visible. 0.0f: visible when hovered. >0.0f: visible when hovered if minimum width. FLT_MAX: never shrink, will behave like ImGuiTabBarFlags_FittingPolicyScroll.
     TabCloseButtonMinWidthUnselected: float; // -1: always visible. 0.0f: visible when hovered. >0.0f: visible when hovered if minimum width. FLT_MAX: never show close button when unselected.
     TabBarBorderSize:                 float; // Thickness of tab-bar separator, which takes on the tab active color to denote focus.
     TabBarOverlineSize:               float; // Thickness of tab-bar overline, which highlights the selected tab-bar.
@@ -2957,14 +2971,17 @@ Style :: struct {
     TreeLinesFlags:                   TreeNodeFlags; // Default way to draw lines connecting TreeNode hierarchy. ImGuiTreeNodeFlags_DrawLinesNone or ImGuiTreeNodeFlags_DrawLinesFull or ImGuiTreeNodeFlags_DrawLinesToNodes.
     TreeLinesSize:                    float; // Thickness of outlines when using ImGuiTreeNodeFlags_DrawLines.
     TreeLinesRounding:                float; // Radius of lines connecting child nodes to the vertical line.
-    DragDropTargetRounding:           float; // Radius of the drag and drop target frame.
+    MenuItemRounding:                 float; // Radius of MenuItem, BeginMenu rounding.
+    SelectableRounding:               float; // Radius of Selectable rounding. MODIFYING THIS IS DISCOURAGED. CONTIGUOUS SELECTIONS WILL NOT LOOK RIGHT. (#7589)
+    DragDropTargetRounding:           float; // Radius of the drag and drop target frame. When <0.0f: use FrameRounding.
     DragDropTargetBorderSize:         float; // Thickness of the drag and drop target border.
     DragDropTargetPadding:            float; // Size to expand the drag and drop target from actual target item size.
     ColorMarkerSize:                  float; // Size of R/G/B/A color markers for ColorEdit4() and for Drags/Sliders when using ImGuiSliderFlags_ColorMarkers.
     ColorButtonPosition:              Dir; // Side of the color button in the ColorEdit4 widget (left/right). Defaults to ImGuiDir_Right.
     ButtonTextAlign:                  ImVec2; // Alignment of button text when button is larger than text. Defaults to (0.5f, 0.5f) (centered).
     SelectableTextAlign:              ImVec2; // Alignment of selectable text. Defaults to (0.0f, 0.0f) (top-left aligned). It's generally important to keep this left-aligned if you want to lay multiple items on a same line.
-    SeparatorSize:                    float; // Thickness of border in Separator()
+    InputTextCursorSize:              float; // Thickness of cursor/caret in InputText().
+    SeparatorSize:                    float; // Thickness of border in Separator(). Must be >= 1.0f.
     SeparatorTextBorderSize:          float; // Thickness of border in SeparatorText()
     SeparatorTextAlign:               ImVec2; // Alignment of text within the separator. Defaults to (0.0f, 0.5f) (left aligned, center).
     SeparatorTextPadding:             ImVec2; // Horizontal offset of text from each edge of the separator + spacing on other axis. Generally small values. .y is recommended to be == FramePadding.y.
@@ -2973,14 +2990,18 @@ Style :: struct {
     DockingNodeHasCloseButton:        bool; // Docking node has their own CloseButton() to close all docked windows.
     DockingSeparatorSize:             float; // Thickness of resizing border between docked windows
     MouseCursorScale:                 float; // Scale software rendered mouse cursor (when io.MouseDrawCursor is enabled). We apply per-monitor DPI scaling over this scale. May be removed later.
-    AntiAliasedLines:                 bool; // Enable anti-aliased lines/borders. Disable if you are really tight on CPU/GPU. Latched at the beginning of the frame (copied to ImDrawList).
-    AntiAliasedLinesUseTex:           bool; // Enable anti-aliased lines/borders using textures where possible. Require backend to render with bilinear filtering (NOT point/nearest filtering). Latched at the beginning of the frame (copied to ImDrawList).
-    AntiAliasedFill:                  bool; // Enable anti-aliased edges around filled shapes (rounded rectangles, circles, etc.). Disable if you are really tight on CPU/GPU. Latched at the beginning of the frame (copied to ImDrawList).
-    CurveTessellationTol:             float; // Tessellation tolerance when using PathBezierCurveTo() without a specific number of segments. Decrease for highly tessellated curves (higher quality, more polygons), increase to reduce quality.
+
+    SymbolArrowSizeFactor:            ImVec2; // Width/height factor of arrows (0.0f..1.0f).
+    SymbolArrowThicknessFactor:       float; // Thickness factor of arrows (0.0f..0.5f). 0.0f=Fill. >0.0f=Stroke.
+
+    AntiAliasedLines:                 bool; // Enable anti-aliased lines/borders. Used at the beginning of the frame to set ImDrawFlags_AALines in all draw-lists.
+    AntiAliasedLineEnds:              bool; // Enable anti-aliased lines/borders ends. Nicer for thick lines but more expensive. Used at the beginning of the frame to set ImDrawFlags_AALineEnds in all draw-lists.
+    AntiAliasedFill:                  bool; // Enable anti-aliased edges around filled shapes (rounded rectangles, circles, etc.). Used at the beginning of the frame to set ImDrawFlags_AAFill in all draw-lists.
+    CurveTessellationMaxError:        float; // Maximum error (in pixels) when using PathBezierCurveTo() without a specific number of segments. Decrease for highly tessellated curves (higher quality, more polygons), increase to reduce quality.
     CircleTessellationMaxError:       float; // Maximum error (in pixels) allowed when using AddCircle()/AddCircleFilled() or drawing rounded corner rectangles with no explicit segment count specified. Decrease for higher quality but more geometry.
 
     // Colors
-    Colors:                           [62] ImVec4;
+    Colors:                           [63] ImVec4;
 
     HoverStationaryDelay:             float; // Delay for IsItemHovered(ImGuiHoveredFlags_Stationary). Time required to consider mouse stationary.
     HoverDelayShort:                  float; // Delay for IsItemHovered(ImGuiHoveredFlags_DelayShort). Usually used along with HoverStationaryDelay.
@@ -2994,6 +3015,9 @@ Style :: struct {
     // Functions
     Constructor :: (this: *Style) -> void #cpp_method #foreign imgui "_ZN10ImGuiStyleC1Ev";
     ScaleAllSizes :: (this: *Style, scale_factor: float) -> void #cpp_method #foreign imgui "_ZN10ImGuiStyle13ScaleAllSizesEf";
+
+    AntiAliasedLinesUseTex:           bool; // [OBSOLETE] Enable anti-aliased lines/borders using textures for legacy strokes. Require backend to render with bilinear filtering (NOT point/nearest filtering). Latched at the beginning of the frame (copied to ImDrawList).
+    CurveTessellationTol:             float; // [OBSOLETE] Old CurveTessellationTol = New CurveTessellationMaxError*CurveTessellationMaxError. // Changed in 1.93.0
 }
 
 // [Internal] Storage used by IsKeyDown(), IsKeyPressed() etc functions.
@@ -3037,26 +3061,33 @@ IO :: struct {
     ConfigViewportsNoAutoMerge:                    bool; // = false;         // Set to make all floating imgui windows always create their own viewport. Otherwise, they are merged into the main host viewports when overlapping it. May also set ImGuiViewportFlags_NoAutoMerge on individual viewport.
     ConfigViewportsNoTaskBarIcon:                  bool; // = false          // Disable default OS task bar icon flag for secondary viewports. When a viewport doesn't want a task bar icon, ImGuiViewportFlags_NoTaskBarIcon will be set on it.
     ConfigViewportsNoDecoration:                   bool; // = true           // Disable default OS window decoration flag for secondary viewports. When a viewport doesn't want window decorations, ImGuiViewportFlags_NoDecoration will be set on it. Enabling decoration can create subsequent issues at OS levels (e.g. minimum window size).
-    ConfigViewportsNoDefaultParent:                bool; // = true           // When false: set secondary viewports' ParentViewportId to main viewport ID by default. Expects the platform backend to setup a parent/child relationship between the OS windows based on this value. Some backend may ignore this. Set to true if you want viewports to automatically be parent of main viewport, otherwise all viewports will be top-level OS windows.
+    ConfigViewportsNoDefaultParent:                bool; // = true           // Disable setting OS window parent to main viewport by default. The platform backend is expected to honor `viewport->ParentViewportID` to setup a parent/child relationship between the OS windows (supported if ImGuiBackendFlags_HasParentViewport is set). When parented: child windows always appear in front of their parent. Set to false if you want viewports to automatically be parent of main viewport, otherwise all viewports will be top-level OS windows. Parent/child relationship may be set on a per-window basis using ImGuiWindowClass.
     ConfigViewportsPlatformFocusSetsImGuiFocus:    bool; //= true // When a platform window is focused (e.g. using Alt+Tab, clicking Platform Title Bar), apply corresponding focus on imgui windows (may clear focus/active id from imgui windows location in other platform windows). In principle this is better enabled but we provide an opt-out, because some Linux window managers tend to eagerly focus windows (e.g. on mouse hover, or even a simple window pos/size change).
 
     ConfigDpiScaleFonts:                           bool; // = false          // [EXPERIMENTAL] Automatically overwrite style.FontScaleDpi when Monitor DPI changes. This will scale fonts but _NOT_ scale sizes/padding for now.
     ConfigDpiScaleViewports:                       bool; // = false          // [EXPERIMENTAL] Scale Dear ImGui and Platform Windows when Monitor DPI changes.
 
-    MouseDrawCursor:                               bool; // = false          // Request ImGui to draw a mouse cursor for you (if you are on a platform without a mouse cursor). Cannot be easily renamed to 'io.ConfigXXX' because this is frequently used by backend implementations.
     ConfigMacOSXBehaviors:                         bool; // = defined(__APPLE__) // Swap Cmd<>Ctrl keys + OS X style text editing cursor movement using Alt instead of Ctrl, Shortcuts using Cmd/Super instead of Ctrl, Line/Text Start and End using Cmd+Arrows instead of Home/End, Double click selects by word instead of selecting whole text, Multi-selection in lists uses Cmd/Super instead of Ctrl.
     ConfigInputTrickleEventQueue:                  bool; // = true           // Enable input queue trickling: some types of events submitted during the same frame (e.g. button down + up) will be spread over multiple frames, improving interactions with low framerates.
     ConfigInputTextCursorBlink:                    bool; // = true           // Enable blinking cursor (optional as some users consider it to be distracting).
-    ConfigInputTextEnterKeepActive:                bool; // = false          // [BETA] Pressing Enter will reactivate item and select all text (single-line only).
+    ConfigInputTextEnterKeepActive:                bool; // = false          // [BETA] Pressing Enter will reactivate item and select all text (single-line only). Ctrl+Enter or Shift+Enter will deactivate normally.
+    ConfigColorEditFlags:                          ColorEditFlags; // = <defaults>     // Current settings for ColorEdit/ColorPicker widgets. Must have one bit of ImGuiColorEditFlags_DisplayMask_, one bit of ImGuiColorEditFlags_DataTypeMask_, one bit of ImGuiColorEditFlags_PickerMask_, one bit of ImGuiColorEditFlags_InputMask_. Defaults to ImGuiColorEditFlags_DefaultOptions_. May be further edited by users, unless you also set ImGuiColorEditFlags_NoOptions.
     ConfigDragClickToInputText:                    bool; // = false          // [BETA] Enable turning DragXXX widgets into text input with a simple mouse click-release (without moving). Not desirable on devices without a keyboard.
     ConfigWindowsResizeFromEdges:                  bool; // = true           // Enable resizing of windows from their edges and from the lower-left corner. This requires ImGuiBackendFlags_HasMouseCursors for better mouse cursor feedback. (This used to be a per-window ImGuiWindowFlags_ResizeFromAnySide flag)
     ConfigWindowsMoveFromTitleBarOnly:             bool; // = false      // Enable allowing to move windows only when clicking on their title bar. Does not apply to windows without a title bar.
     ConfigWindowsCopyContentsWithCtrlC:            bool; // = false      // [EXPERIMENTAL] Ctrl+C copy the contents of focused window into the clipboard. Experimental because: (1) has known issues with nested Begin/End pairs (2) text output quality varies (3) text output is in submission order rather than spatial order.
     ConfigScrollbarScrollByPage:                   bool; // = true           // Enable scrolling page by page when clicking outside the scrollbar grab. When disabled, always scroll to clicked location. When enabled, Shift+Click scrolls to clicked location.
+
+    ConfigIniSettingsSaveLastUsedDate:             bool; // = true         // Enable loading/saving last used day (YYYYMMDD) in some .ini struct, making things easier to audit and allowing custom tools to cleanup old data.
+    ConfigIniSettingsAutoDiscardMonths:            s32; // = 0          // [BETA] Set number of months after which unused .ini entries are discarded on load. Require platform_io.Platform_SessionDate to be set. For systems supporting the feature, .ini entries without a LastUsed field will always be discarded! Please report if you are using this.
+    ConfigDebugIniSettings:                        bool; // = false          // Save .ini data with extra comments (particularly helpful for Docking, but makes saving slower)
+
+    MouseDrawCursor:                               bool; // = false          // Request ImGui to draw a mouse cursor for you (if you are on a platform without a mouse cursor). Cannot be easily renamed to 'io.ConfigXXX' because this is frequently used by backend implementations.
     ConfigMemoryCompactTimer:                      float; // = 60.0f          // Timer (in seconds) to free transient windows/tables memory buffers when unused. Set to -1.0f to disable.
 
-    MouseDoubleClickTime:                          float; // = 0.30f          // Time for a double-click, in seconds.
-    MouseDoubleClickMaxDist:                       float; // = 6.0f           // Distance threshold to stay in to validate a double-click, in pixels.
+    MouseDoubleClickTime:                          float; // = 0.30f          // Time for consecutive clicks to account as a double-click, in seconds.
+    MouseDoubleClickMaxDist:                       float; // = 6.0f           // Distance threshold to stay in to validate a double-click or multiple clicks, in pixels.
+    MouseSingleClickDelay:                         float; // = 0.60f          // Time for a delayed click when using GetItemClickedCountWithSingleClickDelay() or IsMouseReleasedWithDelay(), in seconds. Must be > io.MouseDoubleClickTime.
     MouseDragThreshold:                            float; // = 6.0f           // Distance threshold before considering we are dragging.
     KeyRepeatDelay:                                float; // = 0.275f         // When holding a key/button, time before it starts repeating, in seconds (for buttons in Repeat mode, etc.).
     KeyRepeatRate:                                 float; // = 0.050f         // When holding a key/button, rate at which it repeats, in seconds.
@@ -3076,7 +3107,7 @@ IO :: struct {
 
     ConfigDebugIgnoreFocusLoss:                    bool; // = false          // Ignore io.AddFocusEvent(false), consequently not calling io.ClearInputKeys()/io.ClearInputMouse() in input processing.
 
-    ConfigDebugIniSettings:                        bool; // = false          // Save .ini data with extra comments (particularly helpful for Docking, but makes saving slower)
+    ConfigDebugDrawListDefaultsToStrokeLegacy:     bool; // false // Default all ImDrawList to ImDrawFlags_StrokeLegacy mode, mimicking pre-1.93.0 rendering.
 
     BackendPlatformName:                           *u8; // = NULL
     BackendRendererName:                           *u8; // = NULL
@@ -3156,13 +3187,7 @@ IO :: struct {
     InputQueueSurrogate:                           ImWchar16; // For AddInputCharacterUTF16()
     InputQueueCharacters:                          ImVector(ImWchar); // Queue of _characters_ input (obtained by platform backend). Fill using AddInputCharacter() helper.
 
-    FontGlobalScale:                               float; // Moved io.FontGlobalScale to style.FontScaleMain in 1.92 (June 2025)
-
-    // Legacy: before 1.91.1, clipboard functions were stored in ImGuiIO instead of ImGuiPlatformIO.
-    // As this is will affect all users of custom engines/backends, we are providing proper legacy redirection (will obsolete).
-    GetClipboardTextFn:                            #type (user_data: *void) -> *u8 #c_call;
-    SetClipboardTextFn:                            #type (user_data: *void, text: *u8) -> void #c_call;
-    ClipboardUserData:                             *void;
+    FontGlobalScale:                               float; // Moved io.FontGlobalScale to style.FontScaleMain in 1.92.0 (June 2025)
 
     Constructor :: (this: *IO) -> void #cpp_method #foreign imgui "_ZN7ImGuiIOC1Ev";
 }
@@ -3181,7 +3206,7 @@ InputTextCallbackData :: struct {
     EventFlag:      InputTextFlags; // One ImGuiInputTextFlags_Callback*    // Read-only
     Flags:          InputTextFlags; // What user passed to InputText()      // Read-only
     UserData:       *void; // What user passed to InputText()      // Read-only
-    ID_:            ID; // Widget ID                             // Read-only
+    ID_:            ID; // Widget ID                            // Read-only
 
     EventKey:       Key; // Key pressed (Up/Down/TAB)            // Read-only    // [Completion,History]
     EventChar:      ImWchar; // Character input                      // Read-write   // [CharFilter] Replace character with another one, or set to zero to drop. return 1 is equivalent to setting EventChar=0;
@@ -3190,9 +3215,9 @@ InputTextCallbackData :: struct {
     Buf:            *u8; // Text buffer                          // Read-write   // [Resize] Can replace pointer / [Completion,History,Always] Only write to pointed data, don't replace the actual pointer!
     BufTextLen:     s32; // Text length (in bytes)               // Read-write   // [Resize,Completion,History,Always] Exclude zero-terminator storage. In C land: == strlen(some_text), in C++ land: string.length()
     BufSize:        s32; // Buffer size (in bytes) = capacity+1  // Read-only    // [Resize,Completion,History,Always] Include zero-terminator storage. In C land: == ARRAYSIZE(my_char_array), in C++ land: string.capacity()+1
-    CursorPos:      s32; //                                      // Read-write   // [Completion,History,Always]
-    SelectionStart: s32; //                                      // Read-write   // [Completion,History,Always] == to SelectionEnd when no selection
-    SelectionEnd:   s32; //                                      // Read-write   // [Completion,History,Always]
+    CursorPos:      s32; //                                      // Read-write   // [Completion,History,Always,CharFilter]
+    SelectionStart: s32; //                                      // Read-write   // [Completion,History,Always,CharFilter] == to SelectionEnd when no selection
+    SelectionEnd:   s32; //                                      // Read-write   // [Completion,History,Always,CharFilter]
 
     // Helper functions for text manipulation.
     // Use those function to benefit from the CallbackResize behaviors. Calling those function reset the selection.
@@ -3218,7 +3243,7 @@ SizeCallbackData :: struct {
 // before we stabilize Docking features. Please be mindful if using this.
 // Provide hints:
 // - To the platform backend via altered viewport flags (enable/disable OS decoration, OS task bar icons, etc.)
-// - To the platform backend for OS level parent/child relationships of viewport.
+// - To the platform backend for OS level parent/child relationships of viewport (otherwise: default is configured via io.ConfigViewportsNoDefaultParent)
 // - To the docking system for various options and filtering.
 WindowClass :: struct {
     ClassId:                    ID; // User data. 0 = Default class (unclassed). Windows of different classes cannot be docked with each others.
@@ -3230,6 +3255,7 @@ WindowClass :: struct {
     DockNodeFlagsOverrideSet:   DockNodeFlags; // [EXPERIMENTAL] Dock node flags to set when a window of this class is hosted by a dock node (it doesn't have to be selected!)
     DockingAlwaysTabBar:        bool; // Set to true to enforce single floating windows of this class always having their own docking node (equivalent of setting the global io.ConfigDockingAlwaysTabBar)
     DockingAllowUnclassed:      bool; // Set to true to allow windows of this class to be docked/merged with an unclassed window. // FIXME-DOCK: Move to DockNodeFlags override?
+    PlatformIconData:           *void; // [EXPERIMENTAL] Pass opaque data for Platform backend to handle.
 }
 
 // Data payload for Drag and Drop operations: AcceptDragDropPayload(), GetDragDropPayload()
@@ -3251,36 +3277,33 @@ OnceUponAFrame :: struct {
     RefFrame: s32;
 }
 
-// Helper: Parse and apply text filters. In format "aaaaa[,bbbb][,ccccc]"
+// Helper: Parse and apply text filters e.g. 'aaa bbb' (all), 'aaa,bbb' (any), '-aaa' (exclude), '"Hello, world"' (exact sequence)
+TextFilterItem :: struct {}
 TextFilter :: struct {
     Constructor :: (this: *TextFilter, default_filter: *u8 = "") -> void #cpp_method #foreign imgui "_ZN15ImGuiTextFilterC1EPKc";
-    Draw :: (this: *TextFilter, label: *u8 = "Filter (inc,-exc)", width: float = 0.0) -> bool #cpp_method #foreign imgui "_ZN15ImGuiTextFilter4DrawEPKcf";
     PassFilter :: (this: *TextFilter, text: *u8, text_end: *u8 = null) -> bool #cpp_method #foreign imgui "_ZNK15ImGuiTextFilter10PassFilterEPKcS1_";
     PassFilter :: (this: *TextFilter, text: string) -> bool #no_context {
         return PassFilter(this, text.data, text.data + text.count);
     }
     Build :: (this: *TextFilter) -> void #cpp_method #foreign imgui "_ZN15ImGuiTextFilter5BuildEv";
 
-    // [Internal]
-    TextRange :: struct {
-        b: *u8;
-        e: *u8;
+    // Helper to call InputText() + Build() when buffer is changed.
+    Draw :: (this: *TextFilter, label: *u8 = "Filter") -> bool #cpp_method #foreign imgui "_ZN15ImGuiTextFilter4DrawEPKc";
+    DrawWithHint :: (this: *TextFilter, label: *u8 = "Filter", hint: *u8 = "incl -excl") -> bool #cpp_method #foreign imgui "_ZN15ImGuiTextFilter12DrawWithHintEPKcS1_";
 
-        split :: (this: *TextRange, separator: u8, out: *ImVector(TextRange)) -> void #cpp_method #foreign imgui "_ZNK15ImGuiTextFilter14ImGuiTextRange5splitEcP8ImVectorIS0_E";
-    }
-
-    InputBuf:  [256] u8;
-    Filters:   ImVector(TextRange);
-    CountGrep: s32;
+    InputBuf:      [256] u8; // User input buffer
+    _CountExclude: s32; // [Internal] >= 0 count of leading exclude
+    _Items:        ImVector(TextFilterItem); // [Internal] Pre-parsed, trimmed, reordered items
 }
 
 // [Internal] Key+Value for ImGuiStorage
 StoragePair :: struct {
     key: ID;
-    union {
-        val_i: s32;
-        val_f: float;
-        val_p: *void;
+    struct {
+        val_p: *void; // largest member, moved to the start of the struct/union to support #overlay.
+
+        #overlay (val_p) val_i: s32;
+        #overlay (val_p) val_f: float;
     }
 }
 
@@ -3402,6 +3425,7 @@ MultiSelectFlags :: enum_flags u32 {
     NavWrapX              :: 0x10000;
     NoSelectOnRightClick  :: 0x20000;
     SelectOnMask_         :: 0xe000;
+    CheckboxMode_         :: 0x100000;
 
     SelectOnClick         :: 0x2000;
 
@@ -3426,6 +3450,7 @@ MultiSelectFlags :: enum_flags u32 {
     ImGuiMultiSelectFlags_NavWrapX              :: NavWrapX;
     ImGuiMultiSelectFlags_NoSelectOnRightClick  :: NoSelectOnRightClick;
     ImGuiMultiSelectFlags_SelectOnMask_         :: SelectOnMask_;
+    ImGuiMultiSelectFlags_CheckboxMode_         :: CheckboxMode_;
 
     ImGuiMultiSelectFlags_SelectOnClick         :: SelectOnClick;
 }
@@ -3561,53 +3586,106 @@ ImDrawListSplitter :: struct {
 }
 
 // Flags for ImDrawList functions
-// (Legacy: bit 0 must always correspond to ImDrawFlags_Closed to be backward compatible with old API using a bool. Bits 1..3 must be unused)
-ImDrawFlags :: enum_flags u32 {
-    None                    :: 0x0;
-    Closed                  :: 0x1;
-    RoundCornersTopLeft     :: 0x10;
-    RoundCornersTopRight    :: 0x20;
-    RoundCornersBottomLeft  :: 0x40;
-    RoundCornersBottomRight :: 0x80;
-    RoundCornersNone        :: 0x100;
-    RoundCornersTop         :: 0x30;
-    RoundCornersBottom      :: 0xc0;
-    RoundCornersLeft        :: 0x50;
-    RoundCornersRight       :: 0xa0;
-    RoundCornersAll         :: 0xf0;
-    RoundCornersDefault_    :: 0xf0;
-    RoundCornersMask_       :: 0x1f0;
+ImDrawFlags :: enum_flags s32 {
+    None                     :: 0x0;
 
-    ImDrawFlags_None                    :: None;
-    ImDrawFlags_Closed                  :: Closed;
-    ImDrawFlags_RoundCornersTopLeft     :: RoundCornersTopLeft;
-    ImDrawFlags_RoundCornersTopRight    :: RoundCornersTopRight;
-    ImDrawFlags_RoundCornersBottomLeft  :: RoundCornersBottomLeft;
-    ImDrawFlags_RoundCornersBottomRight :: RoundCornersBottomRight;
-    ImDrawFlags_RoundCornersNone        :: RoundCornersNone;
-    ImDrawFlags_RoundCornersTop         :: RoundCornersTop;
-    ImDrawFlags_RoundCornersBottom      :: RoundCornersBottom;
-    ImDrawFlags_RoundCornersLeft        :: RoundCornersLeft;
-    ImDrawFlags_RoundCornersRight       :: RoundCornersRight;
-    ImDrawFlags_RoundCornersAll         :: RoundCornersAll;
-    ImDrawFlags_RoundCornersDefault_    :: RoundCornersDefault_;
-    ImDrawFlags_RoundCornersMask_       :: RoundCornersMask_;
-}
+    RoundTopLeft             :: 0x10;
+    RoundTopRight            :: 0x20;
+    RoundBottomLeft          :: 0x40;
+    RoundBottomRight         :: 0x80;
+    RoundNone                :: 0x100;
+    RoundAll                 :: 0xf0;
+    RoundTop                 :: 0x30;
+    RoundBottom              :: 0xc0;
+    RoundLeft                :: 0x50;
+    RoundRight               :: 0xa0;
 
-// Flags for ImDrawList instance. Those are set automatically by ImGui:: functions from ImGuiIO settings, and generally not manipulated directly.
-// It is however possible to temporarily alter flags between calls to ImDrawList:: functions.
-ImDrawListFlags :: enum_flags u32 {
-    None                   :: 0x0;
-    AntiAliasedLines       :: 0x1;
-    AntiAliasedLinesUseTex :: 0x2;
-    AntiAliasedFill        :: 0x4;
-    AllowVtxOffset         :: 0x8;
+    Closed                   :: 0x200;
+    JoinMiter                :: 0x400;
+    CapSquare                :: 0x800;
 
-    ImDrawListFlags_None                   :: None;
-    ImDrawListFlags_AntiAliasedLines       :: AntiAliasedLines;
-    ImDrawListFlags_AntiAliasedLinesUseTex :: AntiAliasedLinesUseTex;
-    ImDrawListFlags_AntiAliasedFill        :: AntiAliasedFill;
-    ImDrawListFlags_AllowVtxOffset         :: AllowVtxOffset;
+    AAFill                   :: 0x1000;
+    AALines                  :: 0x2000;
+    AALineEnds               :: 0x4000;
+
+    StrokeInside             :: 0x20000;
+    StrokeCenter             :: 0x40000;
+    StrokeCenterBiased       :: 0x60000;
+    StrokeOutside            :: 0x80000;
+    StrokeLegacy             :: 0xe0000;
+
+    TextNoPixelSnap          :: 0x100000;
+    UseTexForRoundCorners    :: 0x200000;
+    UseVtxOffset             :: 0x400000;
+    AllowTexForRoundCorners_ :: 0x800000;
+
+    RoundMask_               :: 0x1f0;
+    AllowInPushScope_        :: 0x7e71f0;
+    AllowInFrameScope_       :: 0xfe71f0;
+    StrokeMask_              :: 0xe0000;
+    InvalidMask_             :: 0x8000000f;
+
+    RoundCornersTopLeft      :: 0x10;
+    RoundCornersTopRight     :: 0x20;
+    RoundCornersBottomLeft   :: 0x40;
+    RoundCornersBottomRight  :: 0x80;
+    RoundCornersNone         :: 0x100;
+    RoundCornersAll          :: 0xf0;
+    RoundCornersTop          :: 0x30;
+    RoundCornersBottom       :: 0xc0;
+    RoundCornersLeft         :: 0x50;
+    RoundCornersRight        :: 0xa0;
+    RoundCornersMask_        :: 0x1f0;
+
+    ImDrawFlags_None                     :: None;
+
+    ImDrawFlags_RoundTopLeft             :: RoundTopLeft;
+    ImDrawFlags_RoundTopRight            :: RoundTopRight;
+    ImDrawFlags_RoundBottomLeft          :: RoundBottomLeft;
+    ImDrawFlags_RoundBottomRight         :: RoundBottomRight;
+    ImDrawFlags_RoundNone                :: RoundNone;
+    ImDrawFlags_RoundAll                 :: RoundAll;
+    ImDrawFlags_RoundTop                 :: RoundTop;
+    ImDrawFlags_RoundBottom              :: RoundBottom;
+    ImDrawFlags_RoundLeft                :: RoundLeft;
+    ImDrawFlags_RoundRight               :: RoundRight;
+
+    ImDrawFlags_Closed                   :: Closed;
+    ImDrawFlags_JoinMiter                :: JoinMiter;
+    ImDrawFlags_CapSquare                :: CapSquare;
+
+    ImDrawFlags_AAFill                   :: AAFill;
+    ImDrawFlags_AALines                  :: AALines;
+    ImDrawFlags_AALineEnds               :: AALineEnds;
+
+    ImDrawFlags_StrokeInside             :: StrokeInside;
+    ImDrawFlags_StrokeCenter             :: StrokeCenter;
+    ImDrawFlags_StrokeCenterBiased       :: StrokeCenterBiased;
+    ImDrawFlags_StrokeOutside            :: StrokeOutside;
+    ImDrawFlags_StrokeLegacy             :: StrokeLegacy;
+
+    ImDrawFlags_TextNoPixelSnap          :: TextNoPixelSnap;
+    ImDrawFlags_UseTexForRoundCorners    :: UseTexForRoundCorners;
+    ImDrawFlags_UseVtxOffset             :: UseVtxOffset;
+    ImDrawFlags_AllowTexForRoundCorners_ :: AllowTexForRoundCorners_;
+
+    ImDrawFlags_RoundMask_               :: RoundMask_;
+    ImDrawFlags_AllowInPushScope_        :: AllowInPushScope_;
+    ImDrawFlags_AllowInFrameScope_       :: AllowInFrameScope_;
+    ImDrawFlags_StrokeMask_              :: StrokeMask_;
+    ImDrawFlags_InvalidMask_             :: InvalidMask_;
+
+    ImDrawFlags_RoundCornersTopLeft      :: RoundCornersTopLeft;
+    ImDrawFlags_RoundCornersTopRight     :: RoundCornersTopRight;
+    ImDrawFlags_RoundCornersBottomLeft   :: RoundCornersBottomLeft;
+    ImDrawFlags_RoundCornersBottomRight  :: RoundCornersBottomRight;
+    ImDrawFlags_RoundCornersNone         :: RoundCornersNone;
+    ImDrawFlags_RoundCornersAll          :: RoundCornersAll;
+    ImDrawFlags_RoundCornersTop          :: RoundCornersTop;
+    ImDrawFlags_RoundCornersBottom       :: RoundCornersBottom;
+    ImDrawFlags_RoundCornersLeft         :: RoundCornersLeft;
+    ImDrawFlags_RoundCornersRight        :: RoundCornersRight;
+    ImDrawFlags_RoundCornersMask_        :: RoundCornersMask_;
 }
 
 // Draw command list
@@ -3620,23 +3698,26 @@ ImDrawListFlags :: enum_flags u32 {
 // You are totally free to apply whatever transformation matrix you want to the data (depending on the use of the transformation you may want to apply it to ClipRect as well!)
 // Important: Primitives are always added to the list and not culled (culling is done at higher-level by ImGui:: functions), if you use this API a lot consider coarse culling your drawn objects.
 ImDrawList :: struct {
-    CmdBuffer:         ImVector(ImDrawCmd); // Draw commands. Typically 1 command = 1 GPU draw call, unless the command is a callback.
-    IdxBuffer:         ImVector(ImDrawIdx); // Index buffer. Each command consume ImDrawCmd::ElemCount of those
-    VtxBuffer:         ImVector(ImDrawVert); // Vertex buffer.
-    Flags:             ImDrawListFlags; // Flags, you may poke into these to adjust anti-aliasing settings per-primitive.
+    CmdBuffer:             ImVector(ImDrawCmd); // Draw commands. Typically 1 command = 1 GPU draw call, unless the command is a callback.
+    IdxBuffer:             ImVector(ImDrawIdx); // Index buffer. Each command consume ImDrawCmd::ElemCount of those
+    VtxBuffer:             ImVector(ImDrawVert); // Vertex buffer.
+    Flags:                 ImDrawFlags; // Current flags for drawing primitives.  Alter with PushDrawFlag()/PopDrawFlags() to adjust defaults to a given scope.
 
-    _VtxCurrentIdx:    u32; // [Internal] generally == VtxBuffer.Size unless we are past 64K vertices, in which case this gets reset to 0.
-    _Data:             *ImDrawListSharedData; // Pointer to shared draw data (you can use ImGui::GetDrawListSharedData() to get the one from current ImGui context)
-    _VtxWritePtr:      *ImDrawVert; // [Internal] point within VtxBuffer.Data after each add command (to avoid using the ImVector<> operators too much)
-    _IdxWritePtr:      *ImDrawIdx; // [Internal] point within IdxBuffer.Data after each add command (to avoid using the ImVector<> operators too much)
-    _Path:             ImVector(ImVec2); // [Internal] current path building
-    _CmdHeader:        ImDrawCmdHeader; // [Internal] template of active commands. Fields should match those of CmdBuffer.back().
-    _Splitter:         ImDrawListSplitter; // [Internal] for channels api (note: prefer using your own persistent instance of ImDrawListSplitter!)
-    _ClipRectStack:    ImVector(ImVec4); // [Internal]
-    _TextureStack:     ImVector(ImTextureRef); // [Internal]
-    _CallbacksDataBuf: ImVector(ImU8); // [Internal]
-    _FringeScale:      float; // [Internal] anti-alias fringe is scaled by this value, this helps to keep things sharp while zooming at vertex buffer content
-    _OwnerName:        *u8; // Pointer to owner window's name for debugging
+    _VtxCurrentIdx:        u32; // [Internal] generally == VtxBuffer.Size unless we are past 64K vertices, in which case this gets reset to 0.
+    _Data:                 *ImDrawListSharedData; // Pointer to shared draw data (you can use ImGui::GetDrawListSharedData() to get the one from current ImGui context)
+    _VtxWritePtr:          *ImDrawVert; // [Internal] point within VtxBuffer.Data after each add command (to avoid using the ImVector<> operators too much)
+    _IdxWritePtr:          *ImDrawIdx; // [Internal] point within IdxBuffer.Data after each add command (to avoid using the ImVector<> operators too much)
+    _Path:                 ImVector(ImVec2); // [Internal] current path building
+    _CmdHeader:            ImDrawCmdHeader; // [Internal] template of active commands. Fields should match those of CmdBuffer.back().
+    _Splitter:             ImDrawListSplitter; // [Internal] for channels api (note: prefer using your own persistent instance of ImDrawListSplitter!)
+    _ClipRectStack:        ImVector(ImVec4); // [Internal]
+    _TextureStack:         ImVector(ImTextureRef); // [Internal]
+    _CallbacksDataBuf:     ImVector(ImU8); // [Internal]
+    _DrawFlagsStack:       ImSmallStack_(ImDrawFlags, 3); // [Internal]
+    _FringeScale:          float; // [Internal] anti-alias fringe is scaled by this value, this helps to keep things sharp while zooming at vertex buffer content
+    _InvFringeScale:       float; // [internal] 1.0 / _FringeScale // FIXME: Consider renaming to _PixelDensity.
+    _FringeScaleIsInteger: bool; // [Internal] true if 1/_FringeScale is a whole number, used to select fast path for rendering
+    _OwnerName:            *u8; // Pointer to owner window's name for debugging
 
     // If you want to create ImDrawList instances, pass them ImGui::GetDrawListSharedData().
     // (advanced: you may create and use your own ImDrawListSharedData so you can use ImDrawList without ImGui, but that's more involved)
@@ -3652,6 +3733,8 @@ ImDrawList :: struct {
     PopClipRect :: (this: *ImDrawList) -> void #cpp_method #foreign imgui "_ZN10ImDrawList11PopClipRectEv";
     PushTexture :: (this: *ImDrawList, tex_ref: ImTextureRef) -> void #cpp_method #foreign imgui "_ZN10ImDrawList11PushTextureE12ImTextureRef";
     PopTexture :: (this: *ImDrawList) -> void #cpp_method #foreign imgui "_ZN10ImDrawList10PopTextureEv";
+    PushDrawFlag :: (this: *ImDrawList, flags: ImDrawFlags, enabled: bool) -> void #cpp_method #foreign imgui "_ZN10ImDrawList12PushDrawFlagEib";
+    PopDrawFlag :: (this: *ImDrawList) -> void #cpp_method #foreign imgui "_ZN10ImDrawList11PopDrawFlagEv";
 
     // Primitives
     // - Filled shapes must always use clockwise winding order. The anti-aliasing fringe depends on it. Counter-clockwise shapes will have "inward" anti-aliasing.
@@ -3660,13 +3743,15 @@ ImDrawList :: struct {
     //   In older versions (until Dear ImGui 1.77) the AddCircle functions defaulted to num_segments == 12.
     //   In future versions we will use textures to provide cheaper and higher-quality circles.
     //   Use AddNgon() and AddNgonFilled() functions if you need to guarantee a specific number of sides.
-    AddLine :: (this: *ImDrawList, p1: *ImVec2, p2: *ImVec2, col: ImU32, thickness: float = 1.0) -> void #cpp_method #foreign imgui "_ZN10ImDrawList7AddLineERK6ImVec2S2_jf";
-    AddLine :: (this: *ImDrawList, p1: ImVec2, p2: ImVec2, col: ImU32, thickness: float = 1.0) #no_context {
-        AddLine(this, *p1, *p2, col, thickness);
+    AddLine :: (this: *ImDrawList, p1: *ImVec2, p2: *ImVec2, col: ImU32, thickness: float = 1.0, flags: ImDrawFlags = .None) -> void #cpp_method #foreign imgui "_ZN10ImDrawList7AddLineERK6ImVec2S2_jfi";
+    AddLine :: (this: *ImDrawList, p1: ImVec2, p2: ImVec2, col: ImU32, thickness: float = 1.0, flags: ImDrawFlags = .None) #no_context {
+        AddLine(this, *p1, *p2, col, thickness, flags);
     }
-    AddRect :: (this: *ImDrawList, p_min: *ImVec2, p_max: *ImVec2, col: ImU32, rounding: float = 0.0, flags: ImDrawFlags = .None, thickness: float = 1.0) -> void #cpp_method #foreign imgui "_ZN10ImDrawList7AddRectERK6ImVec2S2_jfif";
-    AddRect :: (this: *ImDrawList, p_min: ImVec2, p_max: ImVec2, col: ImU32, rounding: float = 0.0, flags: ImDrawFlags = .None, thickness: float = 1.0) #no_context {
-        AddRect(this, *p_min, *p_max, col, rounding, flags, thickness);
+    AddLineH :: (this: *ImDrawList, min_x: float, max_x: float, y: float, col: ImU32, thickness: float = 1.0, flags: ImDrawFlags = .None) -> void #cpp_method #foreign imgui "_ZN10ImDrawList8AddLineHEfffjfi";
+    AddLineV :: (this: *ImDrawList, x: float, min_y: float, max_y: float, col: ImU32, thickness: float = 1.0, flags: ImDrawFlags = .None) -> void #cpp_method #foreign imgui "_ZN10ImDrawList8AddLineVEfffjfi";
+    AddRect :: (this: *ImDrawList, p_min: *ImVec2, p_max: *ImVec2, col: ImU32, rounding: float = 0.0, thickness: float = 1.0, flags: ImDrawFlags = .None) -> void #cpp_method #foreign imgui "_ZN10ImDrawList7AddRectERK6ImVec2S2_jffi";
+    AddRect :: (this: *ImDrawList, p_min: ImVec2, p_max: ImVec2, col: ImU32, rounding: float = 0.0, thickness: float = 1.0, flags: ImDrawFlags = .None) #no_context {
+        AddRect(this, *p_min, *p_max, col, rounding, thickness, flags);
     }
     AddRectFilled :: (this: *ImDrawList, p_min: *ImVec2, p_max: *ImVec2, col: ImU32, rounding: float = 0.0, flags: ImDrawFlags = .None) -> void #cpp_method #foreign imgui "_ZN10ImDrawList13AddRectFilledERK6ImVec2S2_jfi";
     AddRectFilled :: (this: *ImDrawList, p_min: ImVec2, p_max: ImVec2, col: ImU32, rounding: float = 0.0, flags: ImDrawFlags = .None) #no_context {
@@ -3676,41 +3761,41 @@ ImDrawList :: struct {
     AddRectFilledMultiColor :: (this: *ImDrawList, p_min: ImVec2, p_max: ImVec2, col_upr_left: ImU32, col_upr_right: ImU32, col_bot_right: ImU32, col_bot_left: ImU32) #no_context {
         AddRectFilledMultiColor(this, *p_min, *p_max, col_upr_left, col_upr_right, col_bot_right, col_bot_left);
     }
-    AddQuad :: (this: *ImDrawList, p1: *ImVec2, p2: *ImVec2, p3: *ImVec2, p4: *ImVec2, col: ImU32, thickness: float = 1.0) -> void #cpp_method #foreign imgui "_ZN10ImDrawList7AddQuadERK6ImVec2S2_S2_S2_jf";
-    AddQuad :: (this: *ImDrawList, p1: ImVec2, p2: ImVec2, p3: ImVec2, p4: ImVec2, col: ImU32, thickness: float = 1.0) #no_context {
-        AddQuad(this, *p1, *p2, *p3, *p4, col, thickness);
+    AddQuad :: (this: *ImDrawList, p1: *ImVec2, p2: *ImVec2, p3: *ImVec2, p4: *ImVec2, col: ImU32, thickness: float = 1.0, flags: ImDrawFlags = .None) -> void #cpp_method #foreign imgui "_ZN10ImDrawList7AddQuadERK6ImVec2S2_S2_S2_jfi";
+    AddQuad :: (this: *ImDrawList, p1: ImVec2, p2: ImVec2, p3: ImVec2, p4: ImVec2, col: ImU32, thickness: float = 1.0, flags: ImDrawFlags = .None) #no_context {
+        AddQuad(this, *p1, *p2, *p3, *p4, col, thickness, flags);
     }
     AddQuadFilled :: (this: *ImDrawList, p1: *ImVec2, p2: *ImVec2, p3: *ImVec2, p4: *ImVec2, col: ImU32) -> void #cpp_method #foreign imgui "_ZN10ImDrawList13AddQuadFilledERK6ImVec2S2_S2_S2_j";
     AddQuadFilled :: (this: *ImDrawList, p1: ImVec2, p2: ImVec2, p3: ImVec2, p4: ImVec2, col: ImU32) #no_context {
         AddQuadFilled(this, *p1, *p2, *p3, *p4, col);
     }
-    AddTriangle :: (this: *ImDrawList, p1: *ImVec2, p2: *ImVec2, p3: *ImVec2, col: ImU32, thickness: float = 1.0) -> void #cpp_method #foreign imgui "_ZN10ImDrawList11AddTriangleERK6ImVec2S2_S2_jf";
-    AddTriangle :: (this: *ImDrawList, p1: ImVec2, p2: ImVec2, p3: ImVec2, col: ImU32, thickness: float = 1.0) #no_context {
-        AddTriangle(this, *p1, *p2, *p3, col, thickness);
+    AddTriangle :: (this: *ImDrawList, p1: *ImVec2, p2: *ImVec2, p3: *ImVec2, col: ImU32, thickness: float = 1.0, flags: ImDrawFlags = .None) -> void #cpp_method #foreign imgui "_ZN10ImDrawList11AddTriangleERK6ImVec2S2_S2_jfi";
+    AddTriangle :: (this: *ImDrawList, p1: ImVec2, p2: ImVec2, p3: ImVec2, col: ImU32, thickness: float = 1.0, flags: ImDrawFlags = .None) #no_context {
+        AddTriangle(this, *p1, *p2, *p3, col, thickness, flags);
     }
     AddTriangleFilled :: (this: *ImDrawList, p1: *ImVec2, p2: *ImVec2, p3: *ImVec2, col: ImU32) -> void #cpp_method #foreign imgui "_ZN10ImDrawList17AddTriangleFilledERK6ImVec2S2_S2_j";
     AddTriangleFilled :: (this: *ImDrawList, p1: ImVec2, p2: ImVec2, p3: ImVec2, col: ImU32) #no_context {
         AddTriangleFilled(this, *p1, *p2, *p3, col);
     }
-    AddCircle :: (this: *ImDrawList, center: *ImVec2, radius: float, col: ImU32, num_segments: s32 = 0, thickness: float = 1.0) -> void #cpp_method #foreign imgui "_ZN10ImDrawList9AddCircleERK6ImVec2fjif";
-    AddCircle :: (this: *ImDrawList, center: ImVec2, radius: float, col: ImU32, num_segments: s32 = 0, thickness: float = 1.0) #no_context {
-        AddCircle(this, *center, radius, col, num_segments, thickness);
+    AddCircle :: (this: *ImDrawList, center: *ImVec2, radius: float, col: ImU32, num_segments: s32 = 0, thickness: float = 1.0, flags: ImDrawFlags = .None) -> void #cpp_method #foreign imgui "_ZN10ImDrawList9AddCircleERK6ImVec2fjifi";
+    AddCircle :: (this: *ImDrawList, center: ImVec2, radius: float, col: ImU32, num_segments: s32 = 0, thickness: float = 1.0, flags: ImDrawFlags = .None) #no_context {
+        AddCircle(this, *center, radius, col, num_segments, thickness, flags);
     }
     AddCircleFilled :: (this: *ImDrawList, center: *ImVec2, radius: float, col: ImU32, num_segments: s32 = 0) -> void #cpp_method #foreign imgui "_ZN10ImDrawList15AddCircleFilledERK6ImVec2fji";
     AddCircleFilled :: (this: *ImDrawList, center: ImVec2, radius: float, col: ImU32, num_segments: s32 = 0) #no_context {
         AddCircleFilled(this, *center, radius, col, num_segments);
     }
-    AddNgon :: (this: *ImDrawList, center: *ImVec2, radius: float, col: ImU32, num_segments: s32, thickness: float = 1.0) -> void #cpp_method #foreign imgui "_ZN10ImDrawList7AddNgonERK6ImVec2fjif";
-    AddNgon :: (this: *ImDrawList, center: ImVec2, radius: float, col: ImU32, num_segments: s32, thickness: float = 1.0) #no_context {
-        AddNgon(this, *center, radius, col, num_segments, thickness);
+    AddNgon :: (this: *ImDrawList, center: *ImVec2, radius: float, col: ImU32, num_segments: s32, thickness: float = 1.0, flags: ImDrawFlags = .None) -> void #cpp_method #foreign imgui "_ZN10ImDrawList7AddNgonERK6ImVec2fjifi";
+    AddNgon :: (this: *ImDrawList, center: ImVec2, radius: float, col: ImU32, num_segments: s32, thickness: float = 1.0, flags: ImDrawFlags = .None) #no_context {
+        AddNgon(this, *center, radius, col, num_segments, thickness, flags);
     }
     AddNgonFilled :: (this: *ImDrawList, center: *ImVec2, radius: float, col: ImU32, num_segments: s32) -> void #cpp_method #foreign imgui "_ZN10ImDrawList13AddNgonFilledERK6ImVec2fji";
     AddNgonFilled :: (this: *ImDrawList, center: ImVec2, radius: float, col: ImU32, num_segments: s32) #no_context {
         AddNgonFilled(this, *center, radius, col, num_segments);
     }
-    AddEllipse :: (this: *ImDrawList, center: *ImVec2, radius: *ImVec2, col: ImU32, rot: float = 0.0, num_segments: s32 = 0, thickness: float = 1.0) -> void #cpp_method #foreign imgui "_ZN10ImDrawList10AddEllipseERK6ImVec2S2_jfif";
-    AddEllipse :: (this: *ImDrawList, center: ImVec2, radius: ImVec2, col: ImU32, rot: float = 0.0, num_segments: s32 = 0, thickness: float = 1.0) #no_context {
-        AddEllipse(this, *center, *radius, col, rot, num_segments, thickness);
+    AddEllipse :: (this: *ImDrawList, center: *ImVec2, radius: *ImVec2, col: ImU32, rot: float = 0.0, num_segments: s32 = 0, thickness: float = 1.0, flags: ImDrawFlags = .None) -> void #cpp_method #foreign imgui "_ZN10ImDrawList10AddEllipseERK6ImVec2S2_jfifi";
+    AddEllipse :: (this: *ImDrawList, center: ImVec2, radius: ImVec2, col: ImU32, rot: float = 0.0, num_segments: s32 = 0, thickness: float = 1.0, flags: ImDrawFlags = .None) #no_context {
+        AddEllipse(this, *center, *radius, col, rot, num_segments, thickness, flags);
     }
     AddEllipseFilled :: (this: *ImDrawList, center: *ImVec2, radius: *ImVec2, col: ImU32, rot: float = 0.0, num_segments: s32 = 0) -> void #cpp_method #foreign imgui "_ZN10ImDrawList16AddEllipseFilledERK6ImVec2S2_jfi";
     AddEllipseFilled :: (this: *ImDrawList, center: ImVec2, radius: ImVec2, col: ImU32, rot: float = 0.0, num_segments: s32 = 0) #no_context {
@@ -3724,20 +3809,16 @@ ImDrawList :: struct {
     AddText :: (this: *ImDrawList, font: *ImFont, font_size: float, pos: ImVec2, col: ImU32, text: string, wrap_width: float = 0.0, cpu_fine_clip_rect: *ImVec4 = null) #no_context {
         AddText(this, font, font_size, *pos, col, text.data, text.data + text.count, wrap_width, cpu_fine_clip_rect);
     }
-    AddBezierCubic :: (this: *ImDrawList, p1: *ImVec2, p2: *ImVec2, p3: *ImVec2, p4: *ImVec2, col: ImU32, thickness: float, num_segments: s32 = 0) -> void #cpp_method #foreign imgui "_ZN10ImDrawList14AddBezierCubicERK6ImVec2S2_S2_S2_jfi";
-    AddBezierCubic :: (this: *ImDrawList, p1: ImVec2, p2: ImVec2, p3: ImVec2, p4: ImVec2, col: ImU32, thickness: float, num_segments: s32 = 0) #no_context {
-        AddBezierCubic(this, *p1, *p2, *p3, *p4, col, thickness, num_segments);
+    AddBezierCubic :: (this: *ImDrawList, p1: *ImVec2, p2: *ImVec2, p3: *ImVec2, p4: *ImVec2, col: ImU32, thickness: float, num_segments: s32 = 0, flags: ImDrawFlags = .None) -> void #cpp_method #foreign imgui "_ZN10ImDrawList14AddBezierCubicERK6ImVec2S2_S2_S2_jfii";
+    AddBezierCubic :: (this: *ImDrawList, p1: ImVec2, p2: ImVec2, p3: ImVec2, p4: ImVec2, col: ImU32, thickness: float, num_segments: s32 = 0, flags: ImDrawFlags = .None) #no_context {
+        AddBezierCubic(this, *p1, *p2, *p3, *p4, col, thickness, num_segments, flags);
     }
-    AddBezierQuadratic :: (this: *ImDrawList, p1: *ImVec2, p2: *ImVec2, p3: *ImVec2, col: ImU32, thickness: float, num_segments: s32 = 0) -> void #cpp_method #foreign imgui "_ZN10ImDrawList18AddBezierQuadraticERK6ImVec2S2_S2_jfi";
-    AddBezierQuadratic :: (this: *ImDrawList, p1: ImVec2, p2: ImVec2, p3: ImVec2, col: ImU32, thickness: float, num_segments: s32 = 0) #no_context {
-        AddBezierQuadratic(this, *p1, *p2, *p3, col, thickness, num_segments);
+    AddBezierQuadratic :: (this: *ImDrawList, p1: *ImVec2, p2: *ImVec2, p3: *ImVec2, col: ImU32, thickness: float, num_segments: s32 = 0, flags: ImDrawFlags = .None) -> void #cpp_method #foreign imgui "_ZN10ImDrawList18AddBezierQuadraticERK6ImVec2S2_S2_jfii";
+    AddBezierQuadratic :: (this: *ImDrawList, p1: ImVec2, p2: ImVec2, p3: ImVec2, col: ImU32, thickness: float, num_segments: s32 = 0, flags: ImDrawFlags = .None) #no_context {
+        AddBezierQuadratic(this, *p1, *p2, *p3, col, thickness, num_segments, flags);
     }
 
-    // General polygon
-    // - Only simple polygons are supported by filling functions (no self-intersections, no holes).
-    // - Concave polygon fill is more expensive than convex one: it has O(N^2) complexity. Provided as a convenience for the user but not used by the main library.
-    AddPolyline :: (this: *ImDrawList, points: *ImVec2, num_points: s32, col: ImU32, flags: ImDrawFlags, thickness: float) -> void #cpp_method #foreign imgui "_ZN10ImDrawList11AddPolylineEPK6ImVec2ijif";
-    AddConvexPolyFilled :: (this: *ImDrawList, points: *ImVec2, num_points: s32, col: ImU32) -> void #cpp_method #foreign imgui "_ZN10ImDrawList19AddConvexPolyFilledEPK6ImVec2ij";
+    AddConvexPolyFilled :: (this: *ImDrawList, points: *ImVec2, num_points: s32, col: ImU32, flags: ImDrawFlags = .None) -> void #cpp_method #foreign imgui "_ZN10ImDrawList19AddConvexPolyFilledEPK6ImVec2iji";
     AddConcavePolyFilled :: (this: *ImDrawList, points: *ImVec2, num_points: s32, col: ImU32) -> void #cpp_method #foreign imgui "_ZN10ImDrawList20AddConcavePolyFilledEPK6ImVec2ij";
 
     // Image primitives
@@ -3784,14 +3865,15 @@ ImDrawList :: struct {
 
     // Advanced: Draw Callbacks
     // - May be used to alter render state (change sampler, blending, current shader). May be used to emit custom rendering commands (difficult to do correctly, but possible).
-    // - Use special ImDrawCallback_ResetRenderState callback to instruct backend to reset its render state to the default.
+    // - Use special GetPlatformIO().DrawCallback_ResetRenderState callback to instruct backend to reset its render state to the default.
+    // - See other standard callbacks in GetPlatformIO(), which may or not be supported by your backend.
     // - Your rendering loop must check for 'UserCallback' in ImDrawCmd and call the function instead of rendering triangles. All standard backends are honoring this.
     // - For some backends, the callback may access selected render-states exposed by the backend in a ImGui_ImplXXXX_RenderState structure pointed to by platform_io.Renderer_RenderState.
     // - IMPORTANT: please be mindful of the different level of indirection between using size==0 (copying argument) and using size>0 (copying pointed data into a buffer).
     //   - If userdata_size == 0: we copy/store the 'userdata' argument as-is. It will be available unmodified in ImDrawCmd::UserCallbackData during render.
     //   - If userdata_size > 0,  we copy/store 'userdata_size' bytes pointed to by 'userdata'. We store them in a buffer stored inside the drawlist. ImDrawCmd::UserCallbackData will point inside that buffer so you have to retrieve data from there. Your callback may need to use ImDrawCmd::UserCallbackDataSize if you expect dynamically-sized data.
     //   - Support for userdata_size > 0 was added in v1.91.4, October 2024. So earlier code always only allowed to copy/store a simple void*.
-    AddCallback :: (this: *ImDrawList, callback: ImDrawCallback, userdata: *void, userdata_size: u64 = 0) -> void #cpp_method #foreign imgui "_ZN10ImDrawList11AddCallbackEPFvPKS_PK9ImDrawCmdEPvm";
+    AddCallback :: (this: *ImDrawList, callback: ImDrawCallback, userdata: *void = null, userdata_size: u64 = 0) -> void #cpp_method #foreign imgui "_ZN10ImDrawList11AddCallbackEPFvPKS_PK9ImDrawCmdEPvm";
 
     // Advanced: Miscellaneous
     AddDrawCmd :: (this: *ImDrawList) -> void #cpp_method #foreign imgui "_ZN10ImDrawList10AddDrawCmdEv";
@@ -3818,6 +3900,7 @@ ImDrawList :: struct {
     // [Internal helpers]
     _SetDrawListSharedData :: (this: *ImDrawList, data: *ImDrawListSharedData) -> void #cpp_method #foreign imgui "_ZN10ImDrawList22_SetDrawListSharedDataEP20ImDrawListSharedData";
     _ResetForNewFrame :: (this: *ImDrawList) -> void #cpp_method #foreign imgui "_ZN10ImDrawList17_ResetForNewFrameEv";
+    _SetPixelDensity :: (this: *ImDrawList, pixel_density: float) -> void #cpp_method #foreign imgui "_ZN10ImDrawList16_SetPixelDensityEf";
     _ClearFreeMemory :: (this: *ImDrawList) -> void #cpp_method #foreign imgui "_ZN10ImDrawList16_ClearFreeMemoryEv";
     _PopUnusedDrawCmd :: (this: *ImDrawList) -> void #cpp_method #foreign imgui "_ZN10ImDrawList17_PopUnusedDrawCmdEv";
     _TryMergeDrawCmds :: (this: *ImDrawList) -> void #cpp_method #foreign imgui "_ZN10ImDrawList17_TryMergeDrawCmdsEv";
@@ -3834,6 +3917,25 @@ ImDrawList :: struct {
     _PathArcToN :: (this: *ImDrawList, center: ImVec2, radius: float, a_min: float, a_max: float, num_segments: s32) #no_context {
         _PathArcToN(this, *center, radius, a_min, a_max, num_segments);
     }
+    _AddRectFilledBaked :: (this: *ImDrawList, p_min: *ImVec2, p_max: *ImVec2, col: ImU32, r: float, tex_uvs: *ImVec4, flags: ImDrawFlags) -> void #cpp_method #foreign imgui "_ZN10ImDrawList19_AddRectFilledBakedERK6ImVec2S2_jfRK6ImVec4i";
+    _AddRectFilledBaked :: (this: *ImDrawList, p_min: ImVec2, p_max: ImVec2, col: ImU32, r: float, tex_uvs: ImVec4, flags: ImDrawFlags) #no_context {
+        _AddRectFilledBaked(this, *p_min, *p_max, col, r, *tex_uvs, flags);
+    }
+    _AddRectBaked :: (this: *ImDrawList, p_min: *ImVec2, p_max: *ImVec2, col: ImU32, r: float, t: float, tex_uvs: *ImVec4, flags: ImDrawFlags) -> void #cpp_method #foreign imgui "_ZN10ImDrawList13_AddRectBakedERK6ImVec2S2_jffRK6ImVec4i";
+    _AddRectBaked :: (this: *ImDrawList, p_min: ImVec2, p_max: ImVec2, col: ImU32, r: float, t: float, tex_uvs: ImVec4, flags: ImDrawFlags) #no_context {
+        _AddRectBaked(this, *p_min, *p_max, col, r, t, *tex_uvs, flags);
+    }
+    _AddLine :: (this: *ImDrawList, p1: *ImVec2, p2: *ImVec2, col: ImU32, thickness: float, flags: ImDrawFlags) -> void #cpp_method #foreign imgui "_ZN10ImDrawList8_AddLineERK6ImVec2S2_jfi";
+    _AddLine :: (this: *ImDrawList, p1: ImVec2, p2: ImVec2, col: ImU32, thickness: float, flags: ImDrawFlags) #no_context {
+        _AddLine(this, *p1, *p2, col, thickness, flags);
+    }
+    _AddRectTinyRounding :: (this: *ImDrawList, p_min: *ImVec2, p_max: *ImVec2, col: ImU32, rounding: float, thickness: float, flags: ImDrawFlags) -> void #cpp_method #foreign imgui "_ZN10ImDrawList20_AddRectTinyRoundingERK6ImVec2S2_jffi";
+    _AddRectTinyRounding :: (this: *ImDrawList, p_min: ImVec2, p_max: ImVec2, col: ImU32, rounding: float, thickness: float, flags: ImDrawFlags) #no_context {
+        _AddRectTinyRounding(this, *p_min, *p_max, col, rounding, thickness, flags);
+    }
+    _SelectLineTexture :: (this: *ImDrawList, screen_thickness: float, out_uv0: *ImVec2, out_uv1: *ImVec2, out_fringe: *float, flags: ImDrawFlags) -> void #cpp_method #foreign imgui "_ZN10ImDrawList18_SelectLineTextureEfP6ImVec2S1_Pfi";
+    _CalculateCenterBiasedOffset :: (this: *ImDrawList, thickness: float) -> float #cpp_method #foreign imgui "_ZN10ImDrawList28_CalculateCenterBiasedOffsetEf";
+    _AddPolyline :: (this: *ImDrawList, points: *ImVec2, num_points: s32, col: ImU32, thickness: float, flags: ImDrawFlags, max_inner_offset: float) -> void #cpp_method #foreign imgui "_ZN10ImDrawList12_AddPolylineEPK6ImVec2ijfif";
 }
 
 // All draw data to render a Dear ImGui frame
@@ -3841,7 +3943,7 @@ ImDrawList :: struct {
 // as this is one of the oldest structure exposed by the library! Basically, ImDrawList == CmdList)
 ImDrawData :: struct {
     Valid:            bool; // Only valid after Render() is called and before the next NewFrame() is called.
-    CmdListsCount:    s32; // == CmdLists.Size. (OBSOLETE: exists for legacy reasons). Number of ImDrawList* to render.
+    FrameCount:       s32; // Frame counter of the emitter context. Mostly for debugging purpose.
     TotalIdxCount:    s32; // For convenience, sum of all ImDrawList's IdxBuffer.Size
     TotalVtxCount:    s32; // For convenience, sum of all ImDrawList's VtxBuffer.Size
     CmdLists:         ImVector(*ImDrawList); // Array of ImDrawList* to render. The ImDrawLists are owned by ImGuiContext and only pointed to from here.
@@ -3850,6 +3952,8 @@ ImDrawData :: struct {
     FramebufferScale: ImVec2; // Amount of pixels for each unit of DisplaySize. Copied from viewport->FramebufferScale (== io.DisplayFramebufferScale for main viewport). Generally (1,1) on normal display, (2,2) on OSX with Retina display.
     OwnerViewport:    *Viewport; // Viewport carrying the ImDrawData instance, might be of use to the renderer (generally not).
     Textures:         *ImVector(*ImTextureData); // List of textures to update. Most of the times the list is shared by all ImDrawData, has only 1 texture and it doesn't need any update. This almost always points to ImGui::GetPlatformIO().Textures[]. May be overridden or set to NULL if you want to manually update textures.
+
+    CmdListsCount:    s32; // [OBSOLETED in 1.92.9] Use CmdLists.Size instead. Number of ImDrawList* to render.
 
     Clear :: (this: *ImDrawData) -> void #cpp_method #foreign imgui "_ZN10ImDrawData5ClearEv";
     AddDrawList :: (this: *ImDrawData, draw_list: *ImDrawList) -> void #cpp_method #foreign imgui "_ZN10ImDrawData11AddDrawListEP10ImDrawList";
@@ -3889,8 +3993,8 @@ ImTextureStatus :: enum u32 {
 // When a texture is in ImTextureStatus_WantUpdates state, we provide a list of individual rectangles to copy to the graphics system.
 // You may use ImTextureData::Updates[] for the list, or ImTextureData::UpdateBox for a single bounding box.
 ImTextureRect :: struct {
-    x: u16; // Upper-left coordinates of rectangle to update
-    y: u16; // Upper-left coordinates of rectangle to update
+    x: u16; // Upper-left coordinates of rectangle to update, within the parent Pixels[] array.
+    y: u16; // Upper-left coordinates of rectangle to update, within the parent Pixels[] array.
     w: u16; // Size of rectangle to update (in pixels)
     h: u16; // Size of rectangle to update (in pixels)
 }
@@ -3906,12 +4010,13 @@ ImTextureData :: struct {
     UniqueID:             s32; // w    -   // [DEBUG] Sequential index to facilitate identifying a texture when debugging/printing. Unique per atlas.
     Status:               ImTextureStatus; // rw   rw  // ImTextureStatus_OK/_WantCreate/_WantUpdates/_WantDestroy. Always use SetStatus() to modify!
     BackendUserData:      *void; // -    rw  // Convenience storage for backend. Some backends may have enough with TexID.
+    QueueUserData:        *void; // r    -   // Convenience storage for a staged/multi-threaded rendering texture queue (e.g. imgui_threaded_rendering.h. See #8597). When != NULL, core assumes the texture is referenced by the queue.
     TexID:                ImTextureID; // r    w   // Backend-specific texture identifier. Always use SetTexID() to modify! The identifier will stored in ImDrawCmd::GetTexID() and passed to backend's RenderDrawData function.
     Format:               ImTextureFormat; // w    r   // ImTextureFormat_RGBA32 (default) or ImTextureFormat_Alpha8
     Width:                s32; // w    r   // Texture width
     Height:               s32; // w    r   // Texture height
     BytesPerPixel:        s32; // w    r   // 4 or 1
-    Pixels:               *u8; // w    r   // Pointer to buffer holding 'Width*Height' pixels and 'Width*Height*BytesPerPixels' bytes.
+    Pixels:               *u8; // w    r   // Pointer to whole texture buffer holding 'Width*Height' pixels and 'Width*Height*BytesPerPixels' bytes.
     UsedRect:             ImTextureRect; // w    r   // Bounding box encompassing all past and queued Updates[].
     UpdateRect:           ImTextureRect; // w    r   // Bounding box encompassing all queued Updates[].
     Updates:              ImVector(ImTextureRect); // w    r   // Array of individual updates.
@@ -4048,15 +4153,17 @@ ImFontAtlasRect :: struct {
 
 // Flags for ImFontAtlas build
 ImFontAtlasFlags :: enum_flags u32 {
-    None               :: 0x0;
-    NoPowerOfTwoHeight :: 0x1;
-    NoMouseCursors     :: 0x2;
-    NoBakedLines       :: 0x4;
+    None                :: 0x0;
+    NoPowerOfTwoHeight  :: 0x1;
+    NoMouseCursors      :: 0x2;
+    NoBakedLines        :: 0x4;
+    NoBakedRoundCorners :: 0x8;
 
-    ImFontAtlasFlags_None               :: None;
-    ImFontAtlasFlags_NoPowerOfTwoHeight :: NoPowerOfTwoHeight;
-    ImFontAtlasFlags_NoMouseCursors     :: NoMouseCursors;
-    ImFontAtlasFlags_NoBakedLines       :: NoBakedLines;
+    ImFontAtlasFlags_None                :: None;
+    ImFontAtlasFlags_NoPowerOfTwoHeight  :: NoPowerOfTwoHeight;
+    ImFontAtlasFlags_NoMouseCursors      :: NoMouseCursors;
+    ImFontAtlasFlags_NoBakedLines        :: NoBakedLines;
+    ImFontAtlasFlags_NoBakedRoundCorners :: NoBakedRoundCorners;
 }
 
 // Load and rasterize multiple TTF/OTF fonts into a same texture. The font atlas will build a single texture holding:
@@ -4091,14 +4198,16 @@ ImFontAtlas :: struct {
     AddFontFromMemoryCompressedTTF :: (this: *ImFontAtlas, compressed_font_data: *void, compressed_font_data_size: s32, size_pixels: float = 0.0, font_cfg: *ImFontConfig = null, glyph_ranges: *ImWchar = null) -> *ImFont #cpp_method #foreign imgui "_ZN11ImFontAtlas30AddFontFromMemoryCompressedTTFEPKvifPK12ImFontConfigPKj";
     AddFontFromMemoryCompressedBase85TTF :: (this: *ImFontAtlas, compressed_font_data_base85: *u8, size_pixels: float = 0.0, font_cfg: *ImFontConfig = null, glyph_ranges: *ImWchar = null) -> *ImFont #cpp_method #foreign imgui "_ZN11ImFontAtlas36AddFontFromMemoryCompressedBase85TTFEPKcfPK12ImFontConfigPKj";
     RemoveFont :: (this: *ImFontAtlas, font: *ImFont) -> void #cpp_method #foreign imgui "_ZN11ImFontAtlas10RemoveFontEP6ImFont";
-
-    Clear :: (this: *ImFontAtlas) -> void #cpp_method #foreign imgui "_ZN11ImFontAtlas5ClearEv";
     CompactCache :: (this: *ImFontAtlas) -> void #cpp_method #foreign imgui "_ZN11ImFontAtlas12CompactCacheEv";
     SetFontLoader :: (this: *ImFontAtlas, font_loader: *ImFontLoader) -> void #cpp_method #foreign imgui "_ZN11ImFontAtlas13SetFontLoaderEPK12ImFontLoader";
 
-    // As we are transitioning toward a new font system, we expect to obsolete those soon:
-    ClearInputData :: (this: *ImFontAtlas) -> void #cpp_method #foreign imgui "_ZN11ImFontAtlas14ClearInputDataEv";
+    // Clearing the atlas/fonts has little use nowadays, unless you want to batch remove all fonts.
+    // - Since 1.92, you can call ClearFonts() mid-frame, if you load new fonts afterwards.
+    // - As we are transitioning toward our new font system the semantic for those functions gets increasingly misleading and are often a source of issues.
+    //   TL;DR; most likely, don't use any of those functions. We expect to obsolete/rework them.
+    Clear :: (this: *ImFontAtlas) -> void #cpp_method #foreign imgui "_ZN11ImFontAtlas5ClearEv";
     ClearFonts :: (this: *ImFontAtlas) -> void #cpp_method #foreign imgui "_ZN11ImFontAtlas10ClearFontsEv";
+    ClearInputData :: (this: *ImFontAtlas) -> void #cpp_method #foreign imgui "_ZN11ImFontAtlas14ClearInputDataEv";
     ClearTexData :: (this: *ImFontAtlas) -> void #cpp_method #foreign imgui "_ZN11ImFontAtlas12ClearTexDataEv";
 
     // Legacy path for build atlas + retrieving pixel data.
@@ -4152,16 +4261,17 @@ ImFontAtlas :: struct {
 
     Flags:               ImFontAtlasFlags; // Build flags (see ImFontAtlasFlags_)
     TexDesiredFormat:    ImTextureFormat; // Desired texture format (default to ImTextureFormat_RGBA32 but may be changed to ImTextureFormat_Alpha8).
-    TexGlyphPadding:     s32; // FIXME: Should be called "TexPackPadding". Padding between glyphs within texture in pixels. Defaults to 1. If your rendering method doesn't rely on bilinear filtering you may set this to 0 (will also need to set AntiAliasedLinesUseTex = false).
+    TexGlyphPadding:     s32; // FIXME: Should be called "TexPackPadding". Padding between glyphs within texture in pixels. Defaults to 1. If your rendering method never relies on bilinear filtering you may set this to 0.
     TexMinWidth:         s32; // Minimum desired texture width. Must be a power of two. Default to 512.
     TexMinHeight:        s32; // Minimum desired texture height. Must be a power of two. Default to 128.
     TexMaxWidth:         s32; // Maximum desired texture width. Must be a power of two. Default to 8192.
     TexMaxHeight:        s32; // Maximum desired texture height. Must be a power of two. Default to 8192.
     UserData:            *void; // Store your own atlas related user-data (if e.g. you have multiple font atlas).
 
-    union {
+    struct {
         TexRef: ImTextureRef; // Latest texture identifier == TexData->GetTexRef(). // RENAMED TexID to TexRef in 1.92.0.
-        TexID:  ImTextureRef; // Latest texture identifier == TexData->GetTexRef(). // RENAMED TexID to TexRef in 1.92.0.
+
+        #overlay (TexRef) TexID: ImTextureRef; // Latest texture identifier == TexData->GetTexRef(). // RENAMED TexID to TexRef in 1.92.0.
     }
 
     TexData:             *ImTextureData; // Latest texture.
@@ -4175,7 +4285,6 @@ ImFontAtlas :: struct {
     TexUvWhitePixel:     ImVec2; // Texture coordinates to a white pixel. May change as new texture gets created.
     Fonts:               ImVector(*ImFont); // Hold all the fonts returned by AddFont*. Fonts[0] is the default font upon calling ImGui::NewFrame(), use ImGui::PushFont()/PopFont() to change the current font.
     Sources:             ImVector(ImFontConfig); // Source/configuration data
-    TexUvLines:          [33] ImVec4; // UVs for baked anti-aliased lines
     TexNextUniqueID:     s32; // Next value to be stored in TexData->UniqueID
     FontNextUniqueID:    s32; // Next value to be stored in ImFont->FontID
     DrawListSharedDatas: ImVector(*ImDrawListSharedData); // List of users for this atlas. Typically one per Dear ImGui context.
@@ -4271,15 +4380,17 @@ get_LoadNoRenderOnLayout :: (fields: ImFontBaked) -> bool {
 // Font flags
 // (in future versions as we redesign font loading API, this will become more important and better documented. for now please consider this as internal/advanced use)
 ImFontFlags :: enum_flags u32 {
-    None           :: 0x0;
-    NoLoadError    :: 0x2;
-    NoLoadGlyphs   :: 0x4;
-    LockBakedSizes :: 0x8;
+    None            :: 0x0;
+    NoLoadError     :: 0x2;
+    NoLoadGlyphs    :: 0x4;
+    LockBakedSizes  :: 0x8;
+    ImplicitRefSize :: 0x10;
 
-    ImFontFlags_None           :: None;
-    ImFontFlags_NoLoadError    :: NoLoadError;
-    ImFontFlags_NoLoadGlyphs   :: NoLoadGlyphs;
-    ImFontFlags_LockBakedSizes :: LockBakedSizes;
+    ImFontFlags_None            :: None;
+    ImFontFlags_NoLoadError     :: NoLoadError;
+    ImFontFlags_NoLoadGlyphs    :: NoLoadGlyphs;
+    ImFontFlags_LockBakedSizes  :: LockBakedSizes;
+    ImFontFlags_ImplicitRefSize :: ImplicitRefSize;
 }
 
 // Font runtime data and rendering
@@ -4300,7 +4411,7 @@ ImFont :: struct {
     FallbackChar:             ImWchar; // 2-4   // out // Character used if a glyph isn't found (U+FFFD, '?')
     Used8kPagesMap:           [17] ImU8; // 1 bytes if ImWchar=ImWchar16, 17 bytes if ImWchar==ImWchar32. Store 1-bit for each block of 8K codepoints that has one active glyph. This is mainly used to facilitate iterations across all used codepoints.
     EllipsisAutoBake:         bool; // 1     //     // Mark when the "..." glyph (== EllipsisChar) needs to be generated by combining multiple '.'.
-    RemapPairs:               Storage; // 16    //     // Remapping pairs when using AddRemapChar(), otherwise empty.
+    RemapPairs:               Storage; // 16    //     // Remapping pairs when using AddRemapCodepointXXX().
 
     Scale:                    float; // 4     // in  // Legacy base font scale (~1.0f), multiplied by the per-window font scale which you can adjust with SetWindowFontScale()
 
@@ -4333,7 +4444,8 @@ ImFont :: struct {
 
     // [Internal] Don't use!
     ClearOutputData :: (this: *ImFont) -> void #cpp_method #foreign imgui "_ZN6ImFont15ClearOutputDataEv";
-    AddRemapChar :: (this: *ImFont, from_codepoint: ImWchar, to_codepoint: ImWchar) -> void #cpp_method #foreign imgui "_ZN6ImFont12AddRemapCharEjj";
+    AddRemapCodepoint :: (this: *ImFont, from_codepoint: ImWchar, to_codepoint: ImWchar) -> void #cpp_method #foreign imgui "_ZN6ImFont17AddRemapCodepointEjj";
+    AddRemapCodepointToGlyphIndex :: (this: *ImFont, from_codepoint: ImWchar, font_src_idx: s32, glyph_idx: s32) -> void #cpp_method #foreign imgui "_ZN6ImFont29AddRemapCodepointToGlyphIndexEjii";
     IsGlyphRangeUnused :: (this: *ImFont, c_begin: u32, c_last: u32) -> bool #cpp_method #foreign imgui "_ZN6ImFont18IsGlyphRangeUnusedEjj";
 }
 
@@ -4396,6 +4508,7 @@ Viewport :: struct {
 
     RendererUserData:      *void; // void* to hold custom data structure for the renderer (e.g. swap chain, framebuffers etc.). generally set by your Renderer_CreateWindow function.
     PlatformUserData:      *void; // void* to hold custom data structure for the OS / platform (e.g. windowing info, render context). generally set by your Platform_CreateWindow function.
+    PlatformIconData:      *void; // void* to hold custom data structure for the OS / platform to specify an icon. Currently unused for exposed to allow experiments.
     PlatformHandle:        *void; // void* to hold higher-level, platform window handle (e.g. HWND for Win32 backend, Uint32 WindowID for SDL, GLFWWindow* for GLFW), for FindViewportByPlatformHandle().
     PlatformHandleRaw:     *void; // void* to hold lower-level, platform-native window handle (always HWND on Win32 platform, unused for other platforms).
     PlatformWindowCreated: bool; // Platform window has been created (Platform_CreateWindow() has been called). This is false during the first frame where a viewport is being created.
@@ -4426,12 +4539,19 @@ PlatformIO :: struct {
 
     Platform_LocaleDecimalPoint:        ImWchar; // '.'
 
+    Platform_SessionDate:               s32; // Integer storing YYYYMMDD e.g. 20261231 corresponding to the beginning of application session.
+
     // Optional: Maximum texture size supported by renderer (used to adjust how we size textures). 0 if not known.
     Renderer_TextureMaxWidth:           s32;
     Renderer_TextureMaxHeight:          s32;
 
     // Written by some backends during ImGui_ImplXXXX_RenderDrawData() call to point backend_specific ImGui_ImplXXXX_RenderState* structure.
     Renderer_RenderState:               *void;
+
+    DrawCallback_ResetRenderState:      ImDrawCallback; // Request to reset the graphics/render state.
+    DrawCallback_SetSamplerLinear:      ImDrawCallback; // Request backend to set texture sampling to Linear.
+    DrawCallback_SetSamplerNearest:     ImDrawCallback; // Request backend to set texture sampling to Nearest/Point.
+    DrawCallback_SetSamplerFromTex:     ImDrawCallback; // Request backend to use sampler associated to texture - only available in some backends: OpenGL2/3 and SDLRenderer3.
 
     Platform_CreateWindow:              #type (vp: *Viewport) -> void #c_call; // . . U . .  // Create a new platform window for the given viewport
     Platform_DestroyWindow:             #type (vp: *Viewport) -> void #c_call; // N . U . D  //
@@ -4496,6 +4616,23 @@ PlatformImeData :: struct {
     ViewportId:      ID; // ID of platform window/viewport.
 }
 
+// -- RENAMED in 1.93.0: Merged ImDrawListFlags into ImDrawFlags.
+ImDrawListFlags :: enum_flags u32 {
+    None                   :: 0x0;
+    AntiAliasedFill        :: 0x1000;
+    AntiAliasedLines       :: 0x2000;
+    AntiAliasedLinesUseTex :: 0x2000;
+    AllowVtxOffset         :: 0x400000;
+    TextNoPixelSnap        :: 0x100000;
+
+    ImDrawListFlags_None                   :: None;
+    ImDrawListFlags_AntiAliasedFill        :: AntiAliasedFill;
+    ImDrawListFlags_AntiAliasedLines       :: AntiAliasedLines;
+    ImDrawListFlags_AntiAliasedLinesUseTex :: AntiAliasedLinesUseTex;
+    ImDrawListFlags_AllowVtxOffset         :: AllowVtxOffset;
+    ImDrawListFlags_TextNoPixelSnap        :: TextNoPixelSnap;
+}
+
 //-- OBSOLETED in 1.92.0: ImFontAtlasCustomRect becomes ImTextureRect
 // - ImFontAtlasCustomRect::X,Y          --> ImTextureRect::x,y
 // - ImFontAtlasCustomRect::Width,Height --> ImTextureRect::w,h
@@ -4506,6 +4643,18 @@ ImFontAtlasCustomRect :: ImFontAtlasRect;
 #scope_file
 
 #import "Basic"; // For print_to_builder
+
+#scope_export
+
+IM_COL32 :: inline (r: u32, g: u32, b: u32, a: u32) -> u32 {
+    return (a << IM_COL32_A_SHIFT) | (b << IM_COL32_B_SHIFT) | (g << IM_COL32_G_SHIFT) | (r << IM_COL32_R_SHIFT);
+}
+
+IM_COL32_WHITE       :: (255 << IM_COL32_A_SHIFT) | (255 << IM_COL32_B_SHIFT) | (255 << IM_COL32_G_SHIFT) | (255 << IM_COL32_R_SHIFT);
+IM_COL32_BLACK       :: 255 << IM_COL32_A_SHIFT;
+IM_COL32_BLACK_TRANS :: 0;
+
+#scope_file
 
 
 #if OS == .MACOS    imgui :: #library,no_dll "macos/ImGui";

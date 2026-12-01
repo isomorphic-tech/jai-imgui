@@ -45,3 +45,4 @@ imgui.ini
 Makefile
 *.dSYM
 tests/modules/Freetype/
+test_engine_results.xml
