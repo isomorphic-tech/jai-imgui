@@ -45,11 +45,12 @@ STEPS :: string.["core", "internal", "backend_sdl3_gpu3", "freetype", "test_engi
     } else {
 
         #import "Process";
+        #import "System";
 
         for STEPS {
 
             command: [..]string;
-            array_add(*command, "jai", "generate.jai", "-", "-step", it);
+            array_add(*command, get_path_of_running_executable(), "generate.jai", "-", "-step", it); // The compiler running this
             for arg: args array_add(*command, arg);
 
             log("generate step %", it);
@@ -66,6 +67,11 @@ STEPS :: string.["core", "internal", "backend_sdl3_gpu3", "freetype", "test_engi
 }
 
 generate_imgui_bindings :: (step: string, args: [] string) -> bool {
+
+    if !array_find(STEPS, step) {
+        log_error("unknown step '%', the steps are %", step, STEPS);
+        return false;
+    }
 
     no_demo := array_find(args, "-no_demo");
     compile_debug := array_find(args, "-debug");
@@ -277,6 +283,7 @@ compile_and_generate_bindings_backend_sdl3_gpu3 :: (compile_debug: bool) -> bool
     } else #if OS == .LINUX {
 
         #import "Process";
+        #import "System";
 
         make_directory_if_it_does_not_exist("backends/linux", recursive=true);
 
@@ -386,6 +393,7 @@ compile_and_generate_bindings_freetype :: (compile_debug: bool) -> bool {
     } else #if OS == .LINUX {
 
         #import "Process";
+        #import "System";
 
         make_directory_if_it_does_not_exist("misc/freetype/linux");
 
@@ -404,6 +412,7 @@ compile_and_generate_bindings_freetype :: (compile_debug: bool) -> bool {
     } else #if OS == .MACOS {
 
         #import "Process";
+        #import "System";
 
         make_directory_if_it_does_not_exist("misc/freetype/macos", recursive=true);
 
@@ -548,6 +557,7 @@ compile_and_generate_bindings_test_engine :: (no_demo: bool, compile_debug: bool
     } else #if OS == .MACOS {
 
         #import "Process";
+        #import "System";
 
         for arch: string.["x86_64", "arm64"] {
 

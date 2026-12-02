@@ -1,7 +1,7 @@
 //
 // This file was auto-generated using the following command:
 //
-// jai generate.jai - -test_engine
+// jai generate.jai - -step test_engine
 //
 #scope_file
 FILE :: void;
