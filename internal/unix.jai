@@ -9038,7 +9038,7 @@ IM_COL32_BLACK_TRANS :: 0;
 #scope_file
 
 
-#if TEST_ENGINE {
+#if LOAD_TEST_ENGINE {
     #if OS == .MACOS    imgui :: #library,no_dll "../macos/ImGui_test_engine";
     #if OS == .LINUX    imgui :: #library,no_dll "../linux/ImGui_test_engine";
 } else {

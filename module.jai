@@ -1,7 +1,7 @@
-// LOAD_INTERNAL_API adds imgui_internal.h. TEST_ENGINE links ImGui built with the test engine and implies LOAD_INTERNAL_API.
+// LOAD_INTERNAL_API adds imgui_internal.h. LOAD_TEST_ENGINE links ImGui built with the test engine and implies LOAD_INTERNAL_API.
 // Program parameters, so the main program sets them once (#import "Imgui"()(LOAD_INTERNAL_API = true)) and every
 // other import of the module gets the same.
-#module_parameters () (LOAD_INTERNAL_API := false, TEST_ENGINE := false);
+#module_parameters () (LOAD_INTERNAL_API := false, LOAD_TEST_ENGINE := false);
 
 ImVec2      :: Vector2;
 ImVec4      :: Vector4;
@@ -20,7 +20,7 @@ ImDrawCallback :: #type (parent_list: *ImDrawList, cmd: *ImDrawCmd) #c_call;
 ImDrawCallback_ResetRenderState :: (0xFFFF_FFFF_FFFF_FFF8).(*void).(ImDrawCallback);
 
 #load "inline.jai";
-#if TEST_ENGINE #load "test_engine.jai";
+#if LOAD_TEST_ENGINE #load "test_engine.jai";
 
 // [Internal] Used for small stacks
 ImSmallStack_ :: struct (T: Type, Capacity: s32, SZ_T: Type = u16) {
@@ -36,13 +36,13 @@ ImSmallStack_ :: struct (T: Type, Capacity: s32, SZ_T: Type = u16) {
 #if OS == .WINDOWS {
 
     // Internal is a superset of the core bindings, since it fills in structs imgui.h only forward declares
-    #if LOAD_INTERNAL_API || TEST_ENGINE {
+    #if LOAD_INTERNAL_API || LOAD_TEST_ENGINE {
         #load "internal/windows.jai";
     } else {
         #load "windows/windows.jai";
     }
 
-    #if TEST_ENGINE {
+    #if LOAD_TEST_ENGINE {
         #load "test_engine/windows.jai";
 
         // The test engine's std::this_thread::sleep_for, from the static C++ runtime that matches libcmt
@@ -59,13 +59,13 @@ ImSmallStack_ :: struct (T: Type, Capacity: s32, SZ_T: Type = u16) {
     #library,system,link_always "shell32";
 } else {
 
-    #if LOAD_INTERNAL_API || TEST_ENGINE {
+    #if LOAD_INTERNAL_API || LOAD_TEST_ENGINE {
         #load "internal/unix.jai";
     } else {
         #load "unix.jai";
     }
 
-    #if TEST_ENGINE {
+    #if LOAD_TEST_ENGINE {
         #load "test_engine/unix.jai";
 
         // The test engine uses std::chrono. Linux names the versioned file, since distros keep plain libstdc++.so in

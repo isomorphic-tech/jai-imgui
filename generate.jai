@@ -184,7 +184,7 @@ generate_imgui_bindings :: (step: string, args: [] string) -> bool {
             // that has both.
             library_line := "imgui :: #library,no_dll \"ImGui.static\";\n";
             if gen_internal library_line = #string END
-#if TEST_ENGINE {
+#if LOAD_TEST_ENGINE {
     imgui :: #library,no_dll "../windows/ImGui_test_engine.static";
 } else {
     imgui :: #library,no_dll "../windows/ImGui.static";
@@ -1049,7 +1049,7 @@ END
 
 FOOTER_UNIX_INTERNAL :: #string END
 
-#if TEST_ENGINE {
+#if LOAD_TEST_ENGINE {
     #if OS == .MACOS    imgui :: #library,no_dll "../macos/ImGui_test_engine";
     #if OS == .LINUX    imgui :: #library,no_dll "../linux/ImGui_test_engine";
 } else {

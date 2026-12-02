@@ -9022,7 +9022,7 @@ IM_COL32_BLACK_TRANS :: 0;
 
 #scope_file
 
-#if TEST_ENGINE {
+#if LOAD_TEST_ENGINE {
     imgui :: #library,no_dll "../windows/ImGui_test_engine.static";
 } else {
     imgui :: #library,no_dll "../windows/ImGui.static";
