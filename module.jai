@@ -1,5 +1,7 @@
 // LOAD_INTERNAL_API adds imgui_internal.h. TEST_ENGINE links ImGui built with the test engine and implies LOAD_INTERNAL_API.
-#module_parameters (LOAD_INTERNAL_API := false, TEST_ENGINE := false);
+// Program parameters, so the main program sets them once (#import "Imgui"()(LOAD_INTERNAL_API = true)) and every
+// other import of the module gets the same.
+#module_parameters () (LOAD_INTERNAL_API := false, TEST_ENGINE := false);
 
 ImVec2      :: Vector2;
 ImVec4      :: Vector4;

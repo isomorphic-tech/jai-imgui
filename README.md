@@ -12,8 +12,8 @@ Bindings have the following done:
 - Official FreeType support is added as a static library compiled against the FreeType 2.15.0 headers in `src/include/freetype-2.15.0`.
 - Dear ImGui is built using `#define IMGUI_USE_WCHAR32`, which converts `ImWchar` from 16->32 bits and allows you to use any unicode characters above 0xFFFF (e.g., many emojis).
 - `ImGui` prefix removed (e.g., `ImGuiStyle` becomes `Style`)
-- `imgui_internal.h` is bound too, loaded with `#import "Imgui"(LOAD_INTERNAL_API = true)`.
-- Dear ImGui Test Engine is built with ImGui into its own library, loaded with `#import "Imgui"(TEST_ENGINE = true)`.
+- `imgui_internal.h` is bound too, loaded with `#import "Imgui"()(LOAD_INTERNAL_API = true)`, a program parameter the main program sets once.
+- Dear ImGui Test Engine is built with ImGui into its own library, loaded with `#import "Imgui"()(TEST_ENGINE = true)`.
 - Inline functions have no library symbol, so `generate.jai` lists them and the useful ones are ported by hand in `inline.jai` and `test_engine.jai`, with their C++ names and the C++ object first (e.g. `PathLineTo(draw_list, pos)`). `imgui_internal.h`'s inline functions aren't ported.
 
 Bindings for official ImGui backends can be found in the `backends` folder, and FreeType in the `misc/freetype` folder.

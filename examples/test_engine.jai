@@ -3,7 +3,7 @@
 // Compile with "jai examples/test_engine.jai", run with "./examples/test_engine.exe".
 
 #import "Basic";
-#import,file "../module.jai"(TEST_ENGINE = true);
+#import,file "../module.jai"()(TEST_ENGINE = true);
 
 clicks := 0;
 
