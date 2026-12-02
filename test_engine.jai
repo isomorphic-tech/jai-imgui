@@ -2,13 +2,13 @@
 
 // The engine runs each test as a coroutine that yields back to the app every frame. Here each is a thread, and only
 // the app or the test runs at a time, handed over with two semaphores. Call from the app's main thread.
-test_engine_coroutines :: () -> *TestCoroutineInterface {
+imgui_test_engine_coroutines :: () -> *TestCoroutineInterface {
     coroutine_app_context = context;
     return *coroutine_interface;
 }
 
 // GuiFunc and TestFunc are called from C, so they push this. It's the test's thread while TestFunc runs, else the app's.
-test_engine_context :: () -> *#Context #c_call {
+imgui_test_engine_context :: () -> *#Context #c_call {
     if running_coroutine return *running_coroutine.thread_context;
     return *coroutine_app_context;
 }
@@ -129,7 +129,7 @@ Coroutine :: struct {
     data: *void;
     resume: Semaphore; // The app lets the test run
     yielded: Semaphore; // The test hands back, by yielding or finishing
-    thread_context: #Context; // The test thread's own, for YieldFunc and test_engine_context
+    thread_context: #Context; // The test thread's own, for YieldFunc and imgui_test_engine_context
     finished: bool;
 }
 

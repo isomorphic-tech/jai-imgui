@@ -1,4 +1,4 @@
-// FreeType font rendering. Needs jai-freetype in tests/modules/Freetype (see README).
+// FreeType font rendering. Needs jai-freetype in examples/modules/Freetype (see README).
 USE_FREETYPE :: false;
 
 #import "sdl3";

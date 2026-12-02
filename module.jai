@@ -1,5 +1,5 @@
-// INTERNAL adds imgui_internal.h. TEST_ENGINE links ImGui built with the test engine and implies INTERNAL.
-#module_parameters (INTERNAL := false, TEST_ENGINE := false);
+// LOAD_INTERNAL_API adds imgui_internal.h. TEST_ENGINE links ImGui built with the test engine and implies LOAD_INTERNAL_API.
+#module_parameters (LOAD_INTERNAL_API := false, TEST_ENGINE := false);
 
 ImVec2      :: Vector2;
 ImVec4      :: Vector4;
@@ -30,7 +30,7 @@ ImSmallStack_ :: struct (T: Type, Capacity: s32, SZ_T: Type = u16) {
 #if OS == .WINDOWS {
 
     // Internal is a superset of the core bindings, since it fills in structs imgui.h only forward declares
-    #if INTERNAL || TEST_ENGINE {
+    #if LOAD_INTERNAL_API || TEST_ENGINE {
         #load "internal/windows.jai";
     } else {
         #load "windows/windows.jai";
@@ -53,7 +53,7 @@ ImSmallStack_ :: struct (T: Type, Capacity: s32, SZ_T: Type = u16) {
     #library,system,link_always "shell32";
 } else {
 
-    #if INTERNAL || TEST_ENGINE {
+    #if LOAD_INTERNAL_API || TEST_ENGINE {
         #load "internal/unix.jai";
     } else {
         #load "unix.jai";

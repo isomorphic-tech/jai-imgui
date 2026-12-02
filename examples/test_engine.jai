@@ -1,6 +1,6 @@
 // Runs a test with the test engine. It clicks a button and checks the click count. Headless, so it needs no window or
 // GPU. Writes test_engine_results.xml (JUnit) and exits with 1 when a test fails.
-// Compile with "jai tests/test_engine.jai", run with "./tests/test_engine.exe".
+// Compile with "jai examples/test_engine.jai", run with "./examples/test_engine.exe".
 
 #import "Basic";
 #import,file "../module.jai"(TEST_ENGINE = true);
@@ -20,7 +20,7 @@ main :: () {
     engine := TestEngine_CreateContext();
 
     test_io := TestEngine_GetIO(engine);
-    test_io.CoroutineFuncs = test_engine_coroutines();
+    test_io.CoroutineFuncs = imgui_test_engine_coroutines();
     test_io.ConfigRunSpeed = .Fast;
     test_io.ConfigNoThrottle = true;
     test_io.ConfigSavedSettings = false;
@@ -56,7 +56,7 @@ main :: () {
 }
 
 click_button_gui :: (ctx: *TestContext) #c_call {
-    push_context test_engine_context().* {
+    push_context imgui_test_engine_context().* {
         Begin("Test Window", flags = .NoSavedSettings);
         if Button("Click me") clicks += 1;
         End();
@@ -64,7 +64,7 @@ click_button_gui :: (ctx: *TestContext) #c_call {
 }
 
 click_button_test :: (ctx: *TestContext) #c_call {
-    push_context test_engine_context().* {
+    push_context imgui_test_engine_context().* {
         ctx.SetRef(ctx, TestRef.{Path = "Test Window"});
         ItemClick(ctx, .{Path = "Click me"});
         ItemClick(ctx, .{Path = "Click me"});

@@ -44,5 +44,5 @@ config.dev.json
 imgui.ini
 Makefile
 *.dSYM
-tests/modules/Freetype/
+examples/modules/Freetype/
 test_engine_results.xml

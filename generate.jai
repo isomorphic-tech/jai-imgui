@@ -25,30 +25,54 @@ DECLARATIONS_TO_OMIT :: string.[
 macos_x64_version_arg   := "-mmacos-version-min=10.13"; // Our current x64 min version
 macos_arm64_version_arg := "-mmacos-version-min=11.0";  // Earliest version that supports arm64
 
+// "jai generate.jai" builds every library and generates every binding. The generator can't do two generations in one
+// run, so each step runs in its own child process ("jai generate.jai - -step <name>").
+// -debug builds debug libraries, -no_demo leaves imgui_demo.cpp out, -checks asserts every struct matches clang's layout.
+STEPS :: string.["core", "internal", "backend_sdl3_gpu3", "freetype", "test_engine"];
+
 #run,stallable {
 
     set_build_options_dc(.{do_output=false});
 
-    root_options := get_build_options();
-    args := root_options.compile_time_command_line;
+    args := get_build_options().compile_time_command_line;
 
+    step := "";
+    for args if it == "-step" && it_index + 1 < args.count step = args[it_index + 1];
 
-    if !generate_imgui_bindings(args) {
-        compiler_set_workspace_status(.FAILED);
+    ok := true;
+    if step {
+        ok = generate_imgui_bindings(step, args);
+    } else {
+
+        #import "Process";
+
+        for STEPS {
+
+            command: [..]string;
+            array_add(*command, "jai", "generate.jai", "-", "-step", it);
+            for arg: args array_add(*command, arg);
+
+            log("generate step %", it);
+            result := run_command(..command);
+            if result.exit_code != 0 {
+                log_error("generate step % failed", it);
+                ok = false;
+                break;
+            }
+        }
     }
+
+    if !ok compiler_set_workspace_status(.FAILED);
 }
 
-generate_imgui_bindings :: (args: [] string) -> bool {
+generate_imgui_bindings :: (step: string, args: [] string) -> bool {
 
     no_demo := array_find(args, "-no_demo");
-    compile := array_find(args, "-compile");
     compile_debug := array_find(args, "-debug");
-    compile_and_gen_backend_sdl3_gpu3 := array_find(args, "-backend_sdl3_gpu3");
-    compile_and_gen_freetype := array_find(args, "-freetype");
-    gen_internal := array_find(args, "-internal");
-    struct_checks := array_find(args, "-checks"); // Asserts every struct matches clang's layout, to check after regenerating
+    gen_internal := step == "internal";
+    struct_checks := array_find(args, "-checks");
 
-    if compile {
+    if step == "core" {
 
         imgui_src_files: [..] string;
 
@@ -125,28 +149,16 @@ generate_imgui_bindings :: (args: [] string) -> bool {
         if !success return false;
     }
 
-    // We return if we generate a backend because bindings generator crashes if we do more than one generation per run
-    if compile_and_gen_backend_sdl3_gpu3 {
-        success := compile_and_generate_bindings_backend_sdl3_gpu3(compile_debug);
-        return success;
-    }
-
-    if compile_and_gen_freetype {
-        success := compile_and_generate_bindings_freetype(compile_debug);
-        return success;
-    }
-
-    if array_find(args, "-test_engine") {
-        success := compile_and_generate_bindings_test_engine(no_demo, compile_debug, struct_checks);
-        return success;
-    }
+    if step == "backend_sdl3_gpu3" return compile_and_generate_bindings_backend_sdl3_gpu3(compile_debug);
+    if step == "freetype"          return compile_and_generate_bindings_freetype(compile_debug);
+    if step == "test_engine"       return compile_and_generate_bindings_test_engine(no_demo, compile_debug, struct_checks);
 
     defer {
         deinit(*enums_for_typedefs);
         array_reset(*begin_end_string_args);
     }
 
-    // -internal writes imgui.h and imgui_internal.h to one file that module.jai loads instead of the core one,
+    // internal writes imgui.h and imgui_internal.h to one file that module.jai loads instead of the core one,
     // since internal fills in structs imgui.h only forward declares
     generating_internal = gen_internal;
 
@@ -339,28 +351,8 @@ END
 
     success = generate_bindings(opts, output_filename);
 
-    // Horrible hack but...
     #if OS == .MACOS {
-
-        file_path := "backends/unix_sdl3_gpu3.jai";
-        defer {
-            if !success {
-                log("failed to replace invalid library name from generated MacOS bindings at '%'. You will have to manually replace '#foreign __UnknownLib' and '#elsewhere __UnknownLib' with '#foreign imgui_sdl3_gpu3' and '#elsewhere imgui_sdl3_gpu3'", file_path, flags=.ERROR);
-            }
-        }
-
-        contents, success= := read_entire_file(file_path);
-        if success {
-            defer free(contents);
-
-            replace1 := replace(contents, "#foreign __UnknownLib", "#foreign imgui_sdl3_gpu3");
-            defer free(replace1);
-
-            replace2 := replace(replace1, "#elsewhere __UnknownLib", "#elsewhere imgui_sdl3_gpu3");
-            defer free(replace2);
-
-            success = write_entire_file(file_path, replace2);
-        }
+        if success success = replace_unknown_lib("backends/unix_sdl3_gpu3.jai", "imgui_sdl3_gpu3");
     }
 
     return success;
@@ -513,28 +505,8 @@ END
 
     success = generate_bindings(opts, output_filename);
 
-    // Horrible macOS hack
     #if OS == .MACOS {
-
-        file_path := "misc/freetype/unix_freetype.jai";
-        defer {
-            if !success {
-                log("failed to replace invalid library name from generated MacOS bindings at '%'. You will have to manually replace '#foreign __UnknownLib' and '#elsewhere __UnknownLib' with '#foreign imgui_freetype' and '#elsewhere imgui_freetype'", file_path, flags=.ERROR);
-            }
-        }
-
-        contents, read_ok := read_entire_file(file_path);
-        if read_ok {
-            defer free(contents);
-
-            replace1 := replace(contents, "#foreign __UnknownLib", "#foreign imgui_freetype");
-            defer free(replace1);
-
-            replace2 := replace(replace1, "#elsewhere __UnknownLib", "#elsewhere imgui_freetype");
-            defer free(replace2);
-
-            success = write_entire_file(file_path, replace2);
-        }
+        if success success = replace_unknown_lib("misc/freetype/unix_freetype.jai", "imgui_freetype");
     }
 
     return success;
@@ -654,18 +626,7 @@ END;
     success = generate_bindings(opts, output_filename);
 
     #if OS == .MACOS {
-        if success {
-            contents, read_ok := read_entire_file(output_filename);
-            success = read_ok;
-
-            if read_ok {
-                contents = replace(contents, "#foreign __UnknownLib", "#foreign imgui_test_engine");
-                contents = replace(contents, "#elsewhere __UnknownLib", "#elsewhere imgui_test_engine");
-                success = write_entire_file(output_filename, contents);
-            }
-        }
-
-        if !success log_error("failed to replace __UnknownLib with imgui_test_engine in '%'", output_filename);
+        if success success = replace_unknown_lib(output_filename, "imgui_test_engine");
     }
 
     if inline_functions.count {
@@ -674,6 +635,21 @@ END;
     }
 
     return success;
+}
+
+// Generating on macOS doesn't find our libraries, so their functions are kept with "__UnknownLib" (see
+// SYMBOLS_WITH_UNKNOWN_FOREIGN_LIBS where it's set) and renamed to the library here
+replace_unknown_lib :: (file_path: string, library: string) -> bool {
+
+    contents, ok := read_entire_file(file_path);
+    if ok {
+        contents = replace(contents, "#foreign __UnknownLib", tprint("#foreign %", library));
+        contents = replace(contents, "#elsewhere __UnknownLib", tprint("#elsewhere %", library));
+        ok = write_entire_file(file_path, contents);
+    }
+
+    if !ok log_error("failed to replace __UnknownLib with % in '%'", library, file_path);
+    return ok;
 }
 
 // MSVC packs adjacent bitfields whose types have the same size into one unit, like "ImU8 A : 2; ImS8 B : 2; bool C : 1".

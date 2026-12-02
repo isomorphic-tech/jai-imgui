@@ -1,7 +1,7 @@
 //
 // This file was auto-generated using the following command:
 //
-// jai generate.jai - -freetype
+// jai generate.jai - -step freetype
 //
 
 
