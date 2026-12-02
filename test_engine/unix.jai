@@ -1233,8 +1233,8 @@ ImOsIsDebuggerPresent :: () -> bool #foreign imgui_test_engine "_Z21ImOsIsDebugg
 ImOsOutputDebugString :: (message: *u8) -> void #foreign imgui_test_engine "_Z21ImOsOutputDebugStringPKc";
 ImOsConsoleSetTextColor :: (stream: ImOsConsoleStream, color: ImOsConsoleTextColor) -> void #foreign imgui_test_engine "_Z23ImOsConsoleSetTextColor17ImOsConsoleStream20ImOsConsoleTextColor";
 
-TableGetHeaderID :: (table: *Table, column: *u8, instance_no: s32 = 0) -> ID #foreign imgui_test_engine "_Z16TableGetHeaderIDP10ImGuiTablePKci";
-TableGetHeaderID :: (table: *Table, column_n: s32, instance_no: s32 = 0) -> ID #foreign imgui_test_engine "_Z16TableGetHeaderIDP10ImGuiTableii";
+TableGetHeaderID :: (table: *ImGuiTable, column: *u8, instance_no: s32 = 0) -> ID #foreign imgui_test_engine "_Z16TableGetHeaderIDP10ImGuiTablePKci";
+TableGetHeaderID :: (table: *ImGuiTable, column_n: s32, instance_no: s32 = 0) -> ID #foreign imgui_test_engine "_Z16TableGetHeaderIDP10ImGuiTableii";
 TableDiscardInstance :: (table_id: ID) -> void #foreign imgui_test_engine "_Z20TableDiscardInstancej";
 TableDiscardSettings :: (table_id: ID) -> void #foreign imgui_test_engine "_Z20TableDiscardSettingsj";
 TableDiscardInstanceAndSettings :: (table_id: ID) -> void #foreign imgui_test_engine "_Z31TableDiscardInstanceAndSettingsj";

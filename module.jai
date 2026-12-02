@@ -15,6 +15,10 @@ ImVector :: struct (T: Type) {
 
 ImDrawCallback :: #type (parent_list: *ImDrawList, cmd: *ImDrawCmd) #c_call;
 
+// imgui.h: #define ImDrawCallback_ResetRenderState (ImDrawCallback)(-8). The generator can't cast an integer to a
+// procedure, so it's here.
+ImDrawCallback_ResetRenderState :: (0xFFFF_FFFF_FFFF_FFF8).(*void).(ImDrawCallback);
+
 #load "inline.jai";
 #if TEST_ENGINE #load "test_engine.jai";
 

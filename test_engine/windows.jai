@@ -1232,8 +1232,8 @@ ImOsIsDebuggerPresent :: () -> bool #foreign imgui_test_engine "?ImOsIsDebuggerP
 ImOsOutputDebugString :: (message: *u8) -> void #foreign imgui_test_engine "?ImOsOutputDebugString@@YAXPEBD@Z";
 ImOsConsoleSetTextColor :: (stream: ImOsConsoleStream, color: ImOsConsoleTextColor) -> void #foreign imgui_test_engine "?ImOsConsoleSetTextColor@@YAXW4ImOsConsoleStream@@W4ImOsConsoleTextColor@@@Z";
 
-TableGetHeaderID :: (table: *Table, column: *u8, instance_no: s32 = 0) -> ID #foreign imgui_test_engine "?TableGetHeaderID@@YAIPEAUImGuiTable@@PEBDH@Z";
-TableGetHeaderID :: (table: *Table, column_n: s32, instance_no: s32 = 0) -> ID #foreign imgui_test_engine "?TableGetHeaderID@@YAIPEAUImGuiTable@@HH@Z";
+TableGetHeaderID :: (table: *ImGuiTable, column: *u8, instance_no: s32 = 0) -> ID #foreign imgui_test_engine "?TableGetHeaderID@@YAIPEAUImGuiTable@@PEBDH@Z";
+TableGetHeaderID :: (table: *ImGuiTable, column_n: s32, instance_no: s32 = 0) -> ID #foreign imgui_test_engine "?TableGetHeaderID@@YAIPEAUImGuiTable@@HH@Z";
 TableDiscardInstance :: (table_id: ID) -> void #foreign imgui_test_engine "?TableDiscardInstance@@YAXI@Z";
 TableDiscardSettings :: (table_id: ID) -> void #foreign imgui_test_engine "?TableDiscardSettings@@YAXI@Z";
 TableDiscardInstanceAndSettings :: (table_id: ID) -> void #foreign imgui_test_engine "?TableDiscardInstanceAndSettings@@YAXI@Z";

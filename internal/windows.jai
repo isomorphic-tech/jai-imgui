@@ -1623,55 +1623,55 @@ TablePushColumnChannel :: (column_n: s32) -> void #foreign imgui "?TablePushColu
 TablePopColumnChannel :: () -> void #foreign imgui "?TablePopColumnChannel@ImGui@@YAXXZ";
 TableAngledHeadersRowEx :: (row_id: ID, angle: float, max_label_width: float, data: *TableHeaderData, data_count: s32) -> void #foreign imgui "?TableAngledHeadersRowEx@ImGui@@YAXIMMPEBUImGuiTableHeaderData@@H@Z";
 
-TableFindByID :: (id: ID) -> *Table #foreign imgui "?TableFindByID@ImGui@@YAPEAUImGuiTable@@I@Z";
+TableFindByID :: (id: ID) -> *ImGuiTable #foreign imgui "?TableFindByID@ImGui@@YAPEAUImGuiTable@@I@Z";
 BeginTableEx :: (name: *u8, id: ID, columns_count: s32, flags: TableFlags = .None, outer_size: *ImVec2, inner_width: float = 0.0) -> bool #foreign imgui "?BeginTableEx@ImGui@@YA_NPEBDIHHAEBUImVec2@@M@Z";
 BeginTableEx :: (name: *u8, id: ID, columns_count: s32, flags: TableFlags = .None, outer_size: ImVec2 = ImVec2.{0, 0}, inner_width: float = 0.0) -> bool #no_context {
     return BeginTableEx(name, id, columns_count, flags, *outer_size, inner_width);
 }
-TableBeginInitMemory :: (table: *Table, columns_count: s32) -> void #foreign imgui "?TableBeginInitMemory@ImGui@@YAXPEAUImGuiTable@@H@Z";
-TableApplyQueuedRequests :: (table: *Table) -> void #foreign imgui "?TableApplyQueuedRequests@ImGui@@YAXPEAUImGuiTable@@@Z";
-TableSetupDrawChannels :: (table: *Table) -> void #foreign imgui "?TableSetupDrawChannels@ImGui@@YAXPEAUImGuiTable@@@Z";
-TableReconcileColumns :: (table: *Table) -> void #foreign imgui "?TableReconcileColumns@ImGui@@YAXPEAUImGuiTable@@@Z";
-TableUpdateLayout :: (table: *Table) -> void #foreign imgui "?TableUpdateLayout@ImGui@@YAXPEAUImGuiTable@@@Z";
-TableUpdateBorders :: (table: *Table) -> void #foreign imgui "?TableUpdateBorders@ImGui@@YAXPEAUImGuiTable@@@Z";
-TableUpdateColumnsWeightFromWidth :: (table: *Table) -> void #foreign imgui "?TableUpdateColumnsWeightFromWidth@ImGui@@YAXPEAUImGuiTable@@@Z";
-TableApplyExternalUnclipRect :: (table: *Table, rect: *ImRect) -> void #foreign imgui "?TableApplyExternalUnclipRect@ImGui@@YAXPEAUImGuiTable@@AEAUImRect@@@Z";
-TableDrawBorders :: (table: *Table) -> void #foreign imgui "?TableDrawBorders@ImGui@@YAXPEAUImGuiTable@@@Z";
-TableDrawDefaultContextMenu :: (table: *Table, flags_for_section_to_display: TableFlags) -> void #foreign imgui "?TableDrawDefaultContextMenu@ImGui@@YAXPEAUImGuiTable@@H@Z";
-TableBeginContextMenuPopup :: (table: *Table) -> bool #foreign imgui "?TableBeginContextMenuPopup@ImGui@@YA_NPEAUImGuiTable@@@Z";
-TableMergeDrawChannels :: (table: *Table) -> void #foreign imgui "?TableMergeDrawChannels@ImGui@@YAXPEAUImGuiTable@@@Z";
+TableBeginInitMemory :: (table: *ImGuiTable, columns_count: s32) -> void #foreign imgui "?TableBeginInitMemory@ImGui@@YAXPEAUImGuiTable@@H@Z";
+TableApplyQueuedRequests :: (table: *ImGuiTable) -> void #foreign imgui "?TableApplyQueuedRequests@ImGui@@YAXPEAUImGuiTable@@@Z";
+TableSetupDrawChannels :: (table: *ImGuiTable) -> void #foreign imgui "?TableSetupDrawChannels@ImGui@@YAXPEAUImGuiTable@@@Z";
+TableReconcileColumns :: (table: *ImGuiTable) -> void #foreign imgui "?TableReconcileColumns@ImGui@@YAXPEAUImGuiTable@@@Z";
+TableUpdateLayout :: (table: *ImGuiTable) -> void #foreign imgui "?TableUpdateLayout@ImGui@@YAXPEAUImGuiTable@@@Z";
+TableUpdateBorders :: (table: *ImGuiTable) -> void #foreign imgui "?TableUpdateBorders@ImGui@@YAXPEAUImGuiTable@@@Z";
+TableUpdateColumnsWeightFromWidth :: (table: *ImGuiTable) -> void #foreign imgui "?TableUpdateColumnsWeightFromWidth@ImGui@@YAXPEAUImGuiTable@@@Z";
+TableApplyExternalUnclipRect :: (table: *ImGuiTable, rect: *ImRect) -> void #foreign imgui "?TableApplyExternalUnclipRect@ImGui@@YAXPEAUImGuiTable@@AEAUImRect@@@Z";
+TableDrawBorders :: (table: *ImGuiTable) -> void #foreign imgui "?TableDrawBorders@ImGui@@YAXPEAUImGuiTable@@@Z";
+TableDrawDefaultContextMenu :: (table: *ImGuiTable, flags_for_section_to_display: TableFlags) -> void #foreign imgui "?TableDrawDefaultContextMenu@ImGui@@YAXPEAUImGuiTable@@H@Z";
+TableBeginContextMenuPopup :: (table: *ImGuiTable) -> bool #foreign imgui "?TableBeginContextMenuPopup@ImGui@@YA_NPEAUImGuiTable@@@Z";
+TableMergeDrawChannels :: (table: *ImGuiTable) -> void #foreign imgui "?TableMergeDrawChannels@ImGui@@YAXPEAUImGuiTable@@@Z";
 
-TableFixDisplayOrder :: (table: *Table) -> void #foreign imgui "?TableFixDisplayOrder@ImGui@@YAXPEAUImGuiTable@@@Z";
-TableSortSpecsSanitize :: (table: *Table) -> void #foreign imgui "?TableSortSpecsSanitize@ImGui@@YAXPEAUImGuiTable@@@Z";
-TableSortSpecsBuild :: (table: *Table) -> void #foreign imgui "?TableSortSpecsBuild@ImGui@@YAXPEAUImGuiTable@@@Z";
-TableInitColumnDefaults :: (table: *Table, column: *TableColumn, init_mask: TableColumnFlags) -> void #foreign imgui "?TableInitColumnDefaults@ImGui@@YAXPEAUImGuiTable@@PEAUImGuiTableColumn@@H@Z";
+TableFixDisplayOrder :: (table: *ImGuiTable) -> void #foreign imgui "?TableFixDisplayOrder@ImGui@@YAXPEAUImGuiTable@@@Z";
+TableSortSpecsSanitize :: (table: *ImGuiTable) -> void #foreign imgui "?TableSortSpecsSanitize@ImGui@@YAXPEAUImGuiTable@@@Z";
+TableSortSpecsBuild :: (table: *ImGuiTable) -> void #foreign imgui "?TableSortSpecsBuild@ImGui@@YAXPEAUImGuiTable@@@Z";
+TableInitColumnDefaults :: (table: *ImGuiTable, column: *TableColumn, init_mask: TableColumnFlags) -> void #foreign imgui "?TableInitColumnDefaults@ImGui@@YAXPEAUImGuiTable@@PEAUImGuiTableColumn@@H@Z";
 TableGetColumnNextSortDirection :: (column: *TableColumn) -> SortDirection #foreign imgui "?TableGetColumnNextSortDirection@ImGui@@YA?AW4ImGuiSortDirection@@PEAUImGuiTableColumn@@@Z";
-TableFixColumnSortDirection :: (table: *Table, column: *TableColumn) -> void #foreign imgui "?TableFixColumnSortDirection@ImGui@@YAXPEAUImGuiTable@@PEAUImGuiTableColumn@@@Z";
-TableGetColumnWidthAuto :: (table: *Table, column: *TableColumn) -> float #foreign imgui "?TableGetColumnWidthAuto@ImGui@@YAMPEAUImGuiTable@@PEAUImGuiTableColumn@@@Z";
-TableBeginRow :: (table: *Table) -> void #foreign imgui "?TableBeginRow@ImGui@@YAXPEAUImGuiTable@@@Z";
-TableEndRow :: (table: *Table) -> void #foreign imgui "?TableEndRow@ImGui@@YAXPEAUImGuiTable@@@Z";
-TableBeginCell :: (table: *Table, column_n: s32) -> void #foreign imgui "?TableBeginCell@ImGui@@YAXPEAUImGuiTable@@H@Z";
-TableEndCell :: (table: *Table) -> void #foreign imgui "?TableEndCell@ImGui@@YAXPEAUImGuiTable@@@Z";
-TableGetCellBgRect :: (table: *Table, column_n: s32) -> ImRect #cpp_return_type_is_non_pod #foreign imgui "?TableGetCellBgRect@ImGui@@YA?AUImRect@@PEBUImGuiTable@@H@Z";
-TableGetColumnName :: (table: *Table, column_n: s32) -> *u8 #foreign imgui "?TableGetColumnName@ImGui@@YAPEBDPEBUImGuiTable@@H@Z";
-TableGetColumnResizeID :: (table: *Table, column_n: s32, instance_no: s32 = 0) -> ID #foreign imgui "?TableGetColumnResizeID@ImGui@@YAIPEAUImGuiTable@@HH@Z";
-TableCalcMaxColumnWidth :: (table: *Table, column_n: s32) -> float #foreign imgui "?TableCalcMaxColumnWidth@ImGui@@YAMPEBUImGuiTable@@H@Z";
-TableSetColumnWidthAutoSingle :: (table: *Table, column_n: s32) -> void #foreign imgui "?TableSetColumnWidthAutoSingle@ImGui@@YAXPEAUImGuiTable@@H@Z";
-TableSetColumnWidthAutoAll :: (table: *Table) -> void #foreign imgui "?TableSetColumnWidthAutoAll@ImGui@@YAXPEAUImGuiTable@@@Z";
-TableSetColumnDisplayOrder :: (table: *Table, column_n: s32, dst_order: s32) -> void #foreign imgui "?TableSetColumnDisplayOrder@ImGui@@YAXPEAUImGuiTable@@HH@Z";
-TableQueueSetColumnDisplayOrder :: (table: *Table, column_n: s32, dst_order: s32) -> void #foreign imgui "?TableQueueSetColumnDisplayOrder@ImGui@@YAXPEAUImGuiTable@@HH@Z";
-TableRemove :: (table: *Table) -> void #foreign imgui "?TableRemove@ImGui@@YAXPEAUImGuiTable@@@Z";
-TableGcCompactTransientBuffers :: (table: *Table) -> void #foreign imgui "?TableGcCompactTransientBuffers@ImGui@@YAXPEAUImGuiTable@@@Z";
+TableFixColumnSortDirection :: (table: *ImGuiTable, column: *TableColumn) -> void #foreign imgui "?TableFixColumnSortDirection@ImGui@@YAXPEAUImGuiTable@@PEAUImGuiTableColumn@@@Z";
+TableGetColumnWidthAuto :: (table: *ImGuiTable, column: *TableColumn) -> float #foreign imgui "?TableGetColumnWidthAuto@ImGui@@YAMPEAUImGuiTable@@PEAUImGuiTableColumn@@@Z";
+TableBeginRow :: (table: *ImGuiTable) -> void #foreign imgui "?TableBeginRow@ImGui@@YAXPEAUImGuiTable@@@Z";
+TableEndRow :: (table: *ImGuiTable) -> void #foreign imgui "?TableEndRow@ImGui@@YAXPEAUImGuiTable@@@Z";
+TableBeginCell :: (table: *ImGuiTable, column_n: s32) -> void #foreign imgui "?TableBeginCell@ImGui@@YAXPEAUImGuiTable@@H@Z";
+TableEndCell :: (table: *ImGuiTable) -> void #foreign imgui "?TableEndCell@ImGui@@YAXPEAUImGuiTable@@@Z";
+TableGetCellBgRect :: (table: *ImGuiTable, column_n: s32) -> ImRect #cpp_return_type_is_non_pod #foreign imgui "?TableGetCellBgRect@ImGui@@YA?AUImRect@@PEBUImGuiTable@@H@Z";
+TableGetColumnName :: (table: *ImGuiTable, column_n: s32) -> *u8 #foreign imgui "?TableGetColumnName@ImGui@@YAPEBDPEBUImGuiTable@@H@Z";
+TableGetColumnResizeID :: (table: *ImGuiTable, column_n: s32, instance_no: s32 = 0) -> ID #foreign imgui "?TableGetColumnResizeID@ImGui@@YAIPEAUImGuiTable@@HH@Z";
+TableCalcMaxColumnWidth :: (table: *ImGuiTable, column_n: s32) -> float #foreign imgui "?TableCalcMaxColumnWidth@ImGui@@YAMPEBUImGuiTable@@H@Z";
+TableSetColumnWidthAutoSingle :: (table: *ImGuiTable, column_n: s32) -> void #foreign imgui "?TableSetColumnWidthAutoSingle@ImGui@@YAXPEAUImGuiTable@@H@Z";
+TableSetColumnWidthAutoAll :: (table: *ImGuiTable) -> void #foreign imgui "?TableSetColumnWidthAutoAll@ImGui@@YAXPEAUImGuiTable@@@Z";
+TableSetColumnDisplayOrder :: (table: *ImGuiTable, column_n: s32, dst_order: s32) -> void #foreign imgui "?TableSetColumnDisplayOrder@ImGui@@YAXPEAUImGuiTable@@HH@Z";
+TableQueueSetColumnDisplayOrder :: (table: *ImGuiTable, column_n: s32, dst_order: s32) -> void #foreign imgui "?TableQueueSetColumnDisplayOrder@ImGui@@YAXPEAUImGuiTable@@HH@Z";
+TableRemove :: (table: *ImGuiTable) -> void #foreign imgui "?TableRemove@ImGui@@YAXPEAUImGuiTable@@@Z";
+TableGcCompactTransientBuffers :: (table: *ImGuiTable) -> void #foreign imgui "?TableGcCompactTransientBuffers@ImGui@@YAXPEAUImGuiTable@@@Z";
 TableGcCompactTransientBuffers :: (table: *TableTempData) -> void #foreign imgui "?TableGcCompactTransientBuffers@ImGui@@YAXPEAUImGuiTableTempData@@@Z";
 TableGcCompactSettings :: () -> void #foreign imgui "?TableGcCompactSettings@ImGui@@YAXXZ";
 
 // Tables: Settings
-TableLoadSettings :: (table: *Table) -> void #foreign imgui "?TableLoadSettings@ImGui@@YAXPEAUImGuiTable@@@Z";
-TableLoadSettingsForColumns :: (table: *Table) -> void #foreign imgui "?TableLoadSettingsForColumns@ImGui@@YAXPEAUImGuiTable@@@Z";
+TableLoadSettings :: (table: *ImGuiTable) -> void #foreign imgui "?TableLoadSettings@ImGui@@YAXPEAUImGuiTable@@@Z";
+TableLoadSettingsForColumns :: (table: *ImGuiTable) -> void #foreign imgui "?TableLoadSettingsForColumns@ImGui@@YAXPEAUImGuiTable@@@Z";
 TableLoadSettingsForColumn :: (column: *TableColumn, column_settings: *TableColumnSettings, load_flags: TableFlags) -> void #foreign imgui "?TableLoadSettingsForColumn@ImGui@@YAXPEAUImGuiTableColumn@@PEAUImGuiTableColumnSettings@@H@Z";
-TableSaveSettings :: (table: *Table) -> void #foreign imgui "?TableSaveSettings@ImGui@@YAXPEAUImGuiTable@@@Z";
-TableResetSettings :: (table: *Table) -> void #foreign imgui "?TableResetSettings@ImGui@@YAXPEAUImGuiTable@@@Z";
-TableGetBoundSettings :: (table: *Table) -> *TableSettings #foreign imgui "?TableGetBoundSettings@ImGui@@YAPEAUImGuiTableSettings@@PEAUImGuiTable@@@Z";
+TableSaveSettings :: (table: *ImGuiTable) -> void #foreign imgui "?TableSaveSettings@ImGui@@YAXPEAUImGuiTable@@@Z";
+TableResetSettings :: (table: *ImGuiTable) -> void #foreign imgui "?TableResetSettings@ImGui@@YAXPEAUImGuiTable@@@Z";
+TableGetBoundSettings :: (table: *ImGuiTable) -> *TableSettings #foreign imgui "?TableGetBoundSettings@ImGui@@YAPEAUImGuiTableSettings@@PEAUImGuiTable@@@Z";
 TableSettingsAddSettingsHandler :: () -> void #foreign imgui "?TableSettingsAddSettingsHandler@ImGui@@YAXXZ";
 TableSettingsCreate :: (id: ID, columns_count: s32) -> *TableSettings #foreign imgui "?TableSettingsCreate@ImGui@@YAPEAUImGuiTableSettings@@IH@Z";
 TableSettingsFindByID :: (id: ID) -> *TableSettings #foreign imgui "?TableSettingsFindByID@ImGui@@YAPEAUImGuiTableSettings@@I@Z";
@@ -2414,8 +2414,8 @@ DebugNodeFontGlyph :: (font: *ImFont, glyph: *ImFontGlyph) -> void #foreign imgu
 DebugNodeTexture :: (tex: *ImTextureData, int_id: s32, highlight_rect: *ImFontAtlasRect = null) -> void #foreign imgui "?DebugNodeTexture@ImGui@@YAXPEAUImTextureData@@HPEBUImFontAtlasRect@@@Z";
 DebugNodeStorage :: (storage: *Storage, label: *u8) -> void #foreign imgui "?DebugNodeStorage@ImGui@@YAXPEAUImGuiStorage@@PEBD@Z";
 DebugNodeTabBar :: (tab_bar: *TabBar, label: *u8) -> void #foreign imgui "?DebugNodeTabBar@ImGui@@YAXPEAUImGuiTabBar@@PEBD@Z";
-DebugNodeTable :: (table: *Table) -> void #foreign imgui "?DebugNodeTable@ImGui@@YAXPEAUImGuiTable@@@Z";
-DebugNodeTableSettings :: (settings: *TableSettings, table: *Table) -> void #foreign imgui "?DebugNodeTableSettings@ImGui@@YAXPEAUImGuiTableSettings@@PEAUImGuiTable@@@Z";
+DebugNodeTable :: (table: *ImGuiTable) -> void #foreign imgui "?DebugNodeTable@ImGui@@YAXPEAUImGuiTable@@@Z";
+DebugNodeTableSettings :: (settings: *TableSettings, table: *ImGuiTable) -> void #foreign imgui "?DebugNodeTableSettings@ImGui@@YAXPEAUImGuiTableSettings@@PEAUImGuiTable@@@Z";
 DebugNodeInputTextState :: (state: *InputTextState) -> void #foreign imgui "?DebugNodeInputTextState@ImGui@@YAXPEAUImGuiInputTextState@@@Z";
 DebugNodeTypingSelectState :: (state: *TypingSelectState) -> void #foreign imgui "?DebugNodeTypingSelectState@ImGui@@YAXPEAUImGuiTypingSelectState@@@Z";
 DebugNodeMultiSelectState :: (state: *MultiSelectState) -> void #foreign imgui "?DebugNodeMultiSelectState@ImGui@@YAXPEAUImGuiMultiSelectState@@@Z";
@@ -7865,11 +7865,11 @@ ImGuiContext :: struct #type_info_none {
     ClipperTempData:                    ImVector(ListClipperData);
 
     // Tables
-    CurrentTable:                       *Table;
+    CurrentTable:                       *ImGuiTable;
     DebugBreakInTable:                  ID; // Set to break in BeginTable() call.
     TablesTempDataStacked:              s32; // Temporary table data size (because we leave previous instances undestructed, we generally don't use TablesTempData.Size)
     TablesTempData:                     ImVector(TableTempData); // Temporary table data (buffers reused/shared across instances, support nesting)
-    Tables:                             ImPool(Table); // Persistent table data
+    Tables:                             ImPool(ImGuiTable); // Persistent table data
     TablesLastTimeActive:               ImVector(float); // Last used timestamp of each tables (SOA, for efficient GC)
     DrawChannelsTempMergeBuffer:        ImVector(ImDrawChannel);
 
@@ -8581,7 +8581,7 @@ TableInstanceData :: struct {
 }
 
 // sizeof() ~ 592 bytes + heap allocs described in TableBeginInitMemory()
-Table :: struct {
+ImGuiTable :: struct {
     ID_:                        ID;
     Flags:                      TableFlags;
     RawData:                    *void; // Single allocation to hold Columns[], DisplayOrderToIndex[], and RowCellData[]
@@ -8708,19 +8708,19 @@ Table :: struct {
     HostSkipItems:              bool; // Backup of InnerWindow->SkipItem at the end of BeginTable(), because we will overwrite InnerWindow->SkipItem on a per-column basis
 }
 
-set_RowFlags :: (fields: *Table, value: TableRowFlags) {
+set_RowFlags :: (fields: *ImGuiTable, value: TableRowFlags) {
     MASK0: TableRowFlags : 0b1111_1111_1111_1111;
     fields.__bitfield = (fields.__bitfield & ~MASK0) | (value & MASK0);
 }
-get_RowFlags :: (fields: Table) -> TableRowFlags {
+get_RowFlags :: (fields: ImGuiTable) -> TableRowFlags {
     return (fields.__bitfield & 0b1111_1111_1111_1111);
 }
 
-set_LastRowFlags :: (fields: *Table, value: TableRowFlags) {
+set_LastRowFlags :: (fields: *ImGuiTable, value: TableRowFlags) {
     MASK0: TableRowFlags : (0b1111_1111_1111_1111 << 16);
     fields.__bitfield = (fields.__bitfield & ~MASK0) | ((value << 16) & MASK0);
 }
-get_LastRowFlags :: (fields: Table) -> TableRowFlags {
+get_LastRowFlags :: (fields: ImGuiTable) -> TableRowFlags {
     return ((fields.__bitfield & (0b1111_1111_1111_1111 << 16)) >> 16);
 }
 

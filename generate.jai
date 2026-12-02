@@ -825,6 +825,7 @@ imgui_visitor :: (decl: *Declaration, parent_decl: *Declaration) -> Declaration_
             decl.output_name = decl.name; // Don’t shorten ImGuiContext to Context as this would conflict
             decl.decl_flags |= .TYPE_INFO_NONE; // Internal fills it in with over 20 KB of Type_Info
         }
+        if decl.name == "ImGuiTable" decl.output_name = decl.name; // Table would clash with Hash_Table's
         if decl.name == "ImGuiTestContext" decl.decl_flags |= .TYPE_INFO_NONE; // Over 14 KB of Type_Info
 
         if decl.kind == .TYPEDEF {
